@@ -9,8 +9,8 @@ import { reduzido } from "./reduzir.js";
 import { SpriteStore, loadImage, pedirMon, pedirMonShiny, pedirMonUrl, pedirAnim, pedirAnimDoJogador, quadroAnim, pedirAndar, quadroAndar, pedirVoo, quadroVoo } from "./sprites.js";
 import { url as arquivo } from "./base.js";
 import { corpoBombado, CORPO } from "./diglettbombado.js";
-import { montarFusao, montarTripla, montarFusaoCara } from "../systems/montagem.js";
-import { fusemonFrente, fusemonPronto, registrarEspecie } from "../systems/fusemon.js";
+import { montarFusao, montarTripla, montarFusaoCara, juntarPernas } from "../systems/montagem.js";
+import { fusemonFrente, fusemonPronto, registrarEspecie, fusemonTripla, fusemonTriplaPronta } from "../systems/fusemon.js";
 import { CABECAS_BRAG } from "../data/cabecas-brag.js";
 import { spriteDoCardume } from "../systems/cardume.js";
 import { spriteDoBizarro } from "../systems/bizarro.js";
@@ -701,7 +701,8 @@ function desenhoDoJogador(url, inteiro = false) {
 // AS FUSÕES DO FUSEMON (src/systems/fusemon.js, gerado pelo ~/fusemon): de frente, a fusão automática de
 // uma dupla é a MESMA do Fusemon — o sprite do Infinite Fusion quando os dois existem lá, o gerador do Fusemon
 // quando não. Só vale pra espécie "comum" da Pokédex nacional (1-1025, sem forma regional/única/glitch);
-// o resto, as costas e a tripla continuam na montagem de sempre. O desenho do jogador continua ganhando
+// o resto e as costas continuam na montagem de sempre. A TRIPLA de frente: o desenho pronto do trio, se o
+// Fusemon tem (fusemonTripla); senão a fusão do Fusemon da cabeça+meio com as pernas do terceiro embaixo. O desenho do jogador continua ganhando
 // (fusaoSprite olha ele antes). Enquanto o Fusemon carrega, a montagem antiga segura o lugar.
 function natFusemon(id) {
   const e = DB.SPECIES[id];
@@ -729,6 +730,17 @@ function comporFusao(sp, lado, seed) {
   // a TRIPLA: o terceiro dá as pernas (src/systems/montagem.js, montarTripla)
   if (sp.fusao.pernas) {
     const per = frente ? Assets.mon(sp.fusao.pernas, seed) : Assets.monBack(sp.fusao.pernas, seed);
+    // DE FRENTE, PELO FUSEMON (pedido do CAIO: "não devia puxar do fusemon?"): a
+    // CABEÇA + o MEIO saem da fusão do Fusemon, e as PERNAS do terceiro entram
+    // embaixo com a cor delas (juntarPernas) — VAPOREON + JOLTEON + FLAREON
+    if (frente) {
+      const nc = natFusemon(sp.fusao.cabeca), nb = natFusemon(sp.fusao.corpo), np = natFusemon(sp.fusao.pernas);
+      // a TRIPLA PRONTA do Infinite Fusion (aba "Fusões triplas" do Fusemon): o trio em qualquer ordem
+      const f3 = nc && nb && np && fusemonTripla(nc, nb, np);
+      if (f3) return f3;
+      const fm = nc && nb && fusemonFrente(nc, nb);
+      if (fm && per) return juntarPernas(fm, per);
+    }
     const n = (id) => { const e = DB.SPECIES[id]; return e?.spriteDex || e?.dex; };
     return frente
       ? montarTripla(cab, cor, per, DB.FUSAO?.editor?.tamanho || 64, CARA_DITTO[n(sp.fusao.cabeca)], CARA_DITTO[n(sp.fusao.corpo)], CARAS_FUSAO[n(sp.fusao.cabeca)])
@@ -766,6 +778,8 @@ function fusaoSprite(sp, lado, seed) {
   // ficha do jogador com desenho: é ele, e mais nada. Enquanto o PNG não abre,
   // a montagem automática segura o lugar — nada fica preto.
   // a MEGA EMPRESTADA desenhada à mão tem as costas num arquivo próprio
+  // a fusão que VIROU outra espécie (BLASTOISE+VENUSAUR = TORTERRA) usa o desenho dela
+  if (sp.virou && DB.SPECIES?.[sp.virou]) return lado === "costas" ? Assets.monBack(sp.virou, seed) : Assets.mon(sp.virou, seed);
   const desenho = lado === "costas" && sp.spriteCustomCostas ? sp.spriteCustomCostas : sp.spriteCustom;
   if (desenho) {
     const img = desenhoDoJogador(desenho, !!sp.megaEmprestada);
@@ -777,8 +791,11 @@ function fusaoSprite(sp, lado, seed) {
   const c = !sp.fusao.pernas ? null
     : frente ? Assets.mon(sp.fusao.pernas, seed) : Assets.monBack(sp.fusao.pernas, seed);
   // a fusão do Fusemon (de frente) entra na chave: quando ela termina de carregar, o sprite remonta
-  const nc = frente && !c ? natFusemon(sp.fusao.cabeca) : 0, nb = nc ? natFusemon(sp.fusao.corpo) : 0;
-  const fm = nc && nb ? (fusemonPronto(nc, nb) ? "|fm1" : (fusemonFrente(nc, nb), "|fm0")) : "";
+  const nc = frente ? natFusemon(sp.fusao.cabeca) : 0, nb = nc ? natFusemon(sp.fusao.corpo) : 0;
+  let fm = nc && nb ? (fusemonPronto(nc, nb) ? "|fm1" : (fusemonFrente(nc, nb), "|fm0")) : "";
+  // a tripla pronta do Fusemon também entra na chave (quando termina de carregar, remonta)
+  const np = c && nb ? natFusemon(sp.fusao.pernas) : 0;
+  if (np) fm += fusemonTriplaPronta(nc, nb, np) ? "|t1" : (fusemonTripla(nc, nb, np), "|t0");
   const chave = `${sp.id}|${lado}|${idImg(a)}|${idImg(b)}` + (c ? `|${idImg(c)}` : "") + fm;
   let img = fusaoCache.get(chave);
   if (!img) {

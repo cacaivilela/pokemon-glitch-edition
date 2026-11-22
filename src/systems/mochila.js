@@ -17,6 +17,7 @@ function chaves() {
     DB.KIT_BASE, DB.CUIA?.item, DB.CONECTADOR?.item, DB.CATALOGO_ROTOM?.item, DB.CUBO_ZYGARDE?.item, DB.GUARDA_ROUPA?.item,
     DB.POKEBLOCOS?.ESTOJO, DB.VINCULO?.cristal?.item, PEDRA_BUGADA?.item, DB.CRISTAL?.item,
     "picareta", "visor de cardumes", "pokédex", "amuleto brilhante",
+    "raiz do torterra",          // a montaria do TORTERRA GIGANTE (src/data/ilha-torterra.js)
     ...(DB.PANDEIROS || []).map((p) => p.item),
     ...(DB.PEDRAS_BRAG || []).map((p) => p.item),
     ...Object.keys(DB.STORY?.bilhetes || {}),

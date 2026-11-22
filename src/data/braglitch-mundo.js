@@ -22,6 +22,8 @@
 // sem ginásio, praias e rotas, cada região no seu arquivo
 import { LUGARES as SUL } from "./braglitch-sul.js";
 import { LUGARES as NORTE } from "./braglitch-norte.js";
+// MAIS NORTE: o PLANALTO DO AÇAÍ, BOA VISTEON, MACAPAWMO, os LENÇÓIS e ALTER DO CHANSEY
+import { LUGARES as NORTE2 } from "./braglitch-norte2.js";
 import { LUGARES as CENTRO } from "./braglitch-centro.js";
 import { LUGARES as LIGA } from "./braglitch-liga.js";
 // AS CINCO ILHAS da história (src/data/braglitch-ilhas.js): só se chega na lancha da IPÊ
@@ -29,7 +31,7 @@ import { LUGARES as ILHAS, ILHAS as ILHAS_DA_HISTORIA } from "./braglitch-ilhas.
 import { OURO_GASTLY_MINA } from "./fosseis-brag.js";
 // a DIMENSÃO LITERARTE (src/data/braglitch-literarte.js): só se chega pela toca do coelho da BR-101
 import { LUGARES as LITERARTE } from "./braglitch-literarte.js";
-export const LUGARES_NOVOS = [...SUL, ...NORTE, ...CENTRO, ...ILHAS, ...LIGA, ...LITERARTE];
+export const LUGARES_NOVOS = [...SUL, ...NORTE, ...NORTE2, ...CENTRO, ...ILHAS, ...LIGA, ...LITERARTE];
 
 // ------------------------------------------------------- as plantas-molde
 const MOLDE_A = [
@@ -542,8 +544,8 @@ export const LAYOUT = {
   // a MATA ATLÂNTICA é comprida: no mapa ela faz a curva pelo meio do país
   // (`via`: os pontos da linha, saindo do lugar pra cada lado)
   transamazonica:     { pos: [57, 50], liga: { down: "mata_do_saci", up: "belem" }, via: { down: [[60, 66]], up: [[55, 38], [58, 27]] } },
-  belem:              { pos: [63, 17], liga: { down: "transamazonica", right: "br232" } },
-  br232:              { pos: [79, 24], liga: { left: "belem", right: "recife" } },
+  belem:              { pos: [63, 17], liga: { down: "transamazonica", right: "br232", up: "macapawmo" } },
+  br232:              { pos: [79, 24], liga: { left: "belem", right: "recife", up: "lencois" } },
   recife:             { pos: [96, 33], liga: { left: "br232", down: "br101n", up: "natal" } },
   natal:              { pos: [95, 26], liga: { down: "recife", left: "fortaleza" } },
   fortaleza:          { pos: [87, 21], liga: { right: "natal" } },
@@ -567,8 +569,14 @@ export const LAYOUT = {
   pantanal:           { pos: [48, 59], liga: { right: "brasilia", left: "cuiaba" } },
   cuiaba:             { pos: [39, 55], liga: { right: "pantanal" } },
   chapada:            { pos: [64, 44], liga: { down: "brasilia", up: "floresta_amazonica" } },
-  floresta_amazonica: { pos: [38, 27], liga: { down: "chapada", left: "manaus" } },
-  manaus:             { pos: [27, 23], liga: { right: "floresta_amazonica" } },
+  floresta_amazonica: { pos: [38, 27], liga: { down: "chapada", left: "manaus", up: "alter_chansey" } },
+  manaus:             { pos: [27, 23], liga: { right: "floresta_amazonica", up: "planalto_acai" } },
+  // MAIS NORTE (src/data/braglitch-norte2.js)
+  planalto_acai:      { pos: [31, 14], liga: { down: "manaus", up: "boa_visteon" } },
+  boa_visteon:        { pos: [31, 6], liga: { down: "planalto_acai" } },
+  macapawmo:          { pos: [57, 8], liga: { down: "belem" } },
+  lencois:            { pos: [73, 18], liga: { down: "br232" } },
+  alter_chansey:      { pos: [49, 19], liga: { down: "floresta_amazonica" } },
   // AS ILHAS: sem estrada nenhuma, só a lancha da PROFA. IPÊ (src/data/braglitch-ilhas.js)
   ilha_do_mel:        { pos: [67, 81], liga: {} },
   literarte:          { pos: [60, 86], liga: {} },   // a DIMENSÃO LITERARTE: no mapa, fica "embaixo" da BR-101 (a toca)

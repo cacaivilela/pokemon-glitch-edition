@@ -4,6 +4,7 @@ import { desenharPokebloco } from "./liquidificador.js";
 import { darAoSelvagem, passaTurnoPokebloco, largoDoPokebloco, aoCapturar } from "../systems/pokeblocos.js";
 import { musicaDaBatalha } from "../systems/musicabatalha.js";
 import { DB } from "../data/index.js";
+import { simboloGenero, corGenero } from "../systems/genero.js";
 import { emBraglitch } from "../systems/regionais.js";
 import { bolaPorItem, jogou as jogouBola } from "../data/bolas.js";
 import { Assets } from "../core/assets.js";
@@ -25,7 +26,7 @@ import { DESOBEDIENCIA, chanceDeEscapar, escapar, RAIVA, desobedeceu, obedeceu, 
 import { cenaDoGolpe } from "../systems/cutscenes.js";
 import { veu, temCeu } from "../systems/ciclo.js";
 import { fator } from "../systems/acampamento.js";
-import { partes } from "../systems/fusao.js";
+import { partes, garantirEspecie } from "../systems/fusao.js";
 import { podeUsarBooster, ligar, acumular, bugado, bonusDe, limpar, limparTudo } from "../systems/glitchboost.js";
 import { bater, podeCapturar, premio as premioRaid, RAID, marcarRaidDeEvento } from "../systems/raid.js";
 import { GLITCHBOOSTER } from "../data/glitch.js";
@@ -74,6 +75,7 @@ export class BattleScene {
     // LUTA NO MAPA (src/systems/lutamapa.js): sem tela de batalha nenhuma — esta
     // cena fica transparente por cima do mapa, só com as falas do fim da luta
     this.noMapa = !!(args.capturadoNoMapa || args.venceuNoMapa);
+    this.semGotcha = !!args.semGotcha;
     this.transparent = this.noMapa;
     this.flagVitoria = args.flagVitoria || null;   // venceu ou pegou: marca no save (as missões conferem)
     this.flagCaptura = args.flagCaptura || null;   // só se PEGOU (o PIKACHU SHINY das cores travadas)
@@ -81,7 +83,15 @@ export class BattleScene {
     this.boss = !!args.boss;
     this.falaCaptura = args.falaCaptura || null;   // o SACI tem a dele
     this.foeParty = this.trainer
-      ? this.trainer.party.map((p) => createMon(p.id, p.lvl, { corrupt: !!p.corrupt, shiny: !!p.shiny }))
+      ? this.trainer.party.map((p) => {
+        // a FUSÃO do time (o GEODUDE+ONIX do BROCK) só existe depois de montada
+        if (!DB.SPECIES[p.id]) garantirEspecie(p.id);
+        const m = createMon(p.id, p.lvl, { corrupt: !!p.corrupt, shiny: !!p.shiny });
+        // o PROJETO FUSÃO (src/data/projeto-fusao.js): quem é fundido não é
+        // "enviado" — entra com a fala dele
+        if (p.entra) Object.defineProperty(m, "entra", { value: p.entra, enumerable: false });
+        return m;
+      })
       : [args.foe];
     // OS ITENS DE SEGURAR (src/systems/segurar.js): dos treinadores, só os
     // LÍDERES seguram; o selvagem às vezes já vem segurando (e vem junto na captura)
@@ -195,7 +205,8 @@ export class BattleScene {
 
   async fimDaCapturaNoMapa() {
     this.menu = null;
-    await this.say(`GOTCHA! ${this.foe.nickname} FOI CAPTURADO!`);
+    // a CAPTURA DO LET'S GO (src/scenes/letsgo.js) já falou o GOTCHA dela
+    if (!this.semGotcha) await this.say(`GOTCHA! ${this.foe.nickname} FOI CAPTURADO!`);
     if (reverterMega(this.foe)) await this.say(DB.STORY.mega.voltou.replace("{MON}", this.foe.nickname));
     await this.guardarCapturado();
   }
@@ -333,6 +344,21 @@ export class BattleScene {
     }
   }
 
+  /** OS CORAÇÕES da ATRAÇÃO: três coraçõezinhos rosa subindo de quem se apaixonou */
+  desenharCoracoes(ctx) {
+    const c = this.coracoes, idade = this.t - c.t;
+    if (idade > 1.2) { this.coracoes = null; return; }
+    const [bx, by] = c.who === "f" ? [186, 30] : [62, 82];
+    const COR = ["  # # ", " ######", " ######", "  #### ", "   ##  "];
+    ctx.fillStyle = "#ff5c9a";
+    for (let i = 0; i < 3; i++) {
+      const k = idade - i * 0.18;
+      if (k < 0) continue;
+      const x = Math.round(bx + (i - 1) * 14 + Math.sin(k * 6 + i) * 3), y = Math.round(by - k * 26);
+      COR.forEach((linha, yy) => { for (let xx = 0; xx < linha.length; xx++) if (linha[xx] === "#") ctx.fillRect(x + xx, y + yy, 1, 1); });
+    }
+  }
+
   /** é o MISSINGNO. (ou o megado dele)? */
   ehMissingno() { return /missingno|m155ingno/.test(this.foe?.species || ""); }
 
@@ -459,7 +485,8 @@ export class BattleScene {
     if (this.trainer) {
       await this.say(`${this.trainer.name} QUER BATALHAR!`);
       await this.trainerOut();
-      await this.say(`${this.trainer.name} ENVIOU ${this.foe.nickname}!`);
+      if (this.foe.entra) for (const l of this.foe.entra) await this.say(l);
+      else await this.say(`${this.trainer.name} ENVIOU ${this.foe.nickname}!`);
     } else if (this.totem) {
       // as falas de acordar são da provação (src/data/provacoes.js): o que sobe
       // da marca muda de uma pra outra, e é isso que faz dezoito lutas de chefe
@@ -1027,6 +1054,16 @@ export class BattleScene {
       await this.say(`${user.nickname} ESTÁ PARALISADO E NÃO CONSEGUE SE MEXER!`);
       return;
     }
+    // APAIXONADO (o golpe ATRAÇÃO): metade das vezes ele fica olhando e não ataca.
+    // Vale enquanto os dois que se olharam estão em campo (`this.paixao`).
+    const paixao = this.paixao?.[who];
+    if (paixao && paixao.ele === user && paixao.por === target) {
+      if (Math.random() < 0.5) {
+        this.coracoes = { who, t: this.t };
+        await this.say(`${user.nickname} ESTÁ APAIXONADO POR ${target.nickname} E NÃO ATACOU!`);
+        return;
+      }
+    }
     // O FENÔMENO DE VÍNCULO (src/systems/vinculo.js): o golpe mais forte, com
     // a amizade acima do máximo — ele muda de corpo antes de bater
     if (who === "p" && podeVirar(this.st, user, moveRef.id)) await this.fazerVinculo();
@@ -1056,6 +1093,17 @@ export class BattleScene {
 
     // DANÇA DA CHUVA / DIA DE SOL: zero de dano, o clima muda
     if (mv.clima) return this.mudarClima(mv.clima);
+    // ATRAÇÃO (src/systems/genero.js): só no GÊNERO OPOSTO, e quem não tem gênero não liga
+    if (mv.atracao) {
+      const alvo = who === "p" ? "f" : "p";
+      const oposto = (user.genero === "M" && target.genero === "F") || (user.genero === "F" && target.genero === "M");
+      const ja = this.paixao?.[alvo]?.ele === target && this.paixao[alvo].por === user;
+      if (!oposto || ja) return void await this.say("MAS NÃO DEU CERTO!");
+      (this.paixao ||= {})[alvo] = { ele: target, por: user };
+      this.coracoes = { who: alvo, t: this.t };
+      Audio2.tone(880, 0.08, "sine", 0.35); Audio2.tone(1175, 0.12, "sine", 0.35);
+      return void await this.say(`${target.nickname} SE APAIXONOU POR ${user.nickname}!`);
+    }
     // A TRANSFORMAÇÃO: vira a cópia de quem está na frente (src/systems/formas.js)
     if (mv.transformar) {
       if (user.transformado || target.transformado || !transformar(user, target)) return void await this.say("MAS NÃO DEU CERTO!");
@@ -1424,7 +1472,8 @@ export class BattleScene {
       this.fStages = newStages();
       this.disp.f = this.foe.hp;
       this.sp.f = this.newSprite(90);
-      await this.say(`${this.trainer.name} ENVIOU ${this.foe.nickname}!`);
+      if (this.foe.entra) { Glitch.hit(1); for (const l of this.foe.entra) await this.say(l); }
+      else await this.say(`${this.trainer.name} ENVIOU ${this.foe.nickname}!`);
       await this.entrou("f");
       this.menu = { type: "main", index: 0 };
       return;
@@ -1438,6 +1487,9 @@ export class BattleScene {
       if (this.npcKey) (this.st.npcState[this.npcKey] ||= {}).defeated = true;
       await this.say(`VOCÊ DERROTOU ${this.trainer.name}!`);
       await this.say(`VOCÊ GANHOU $${prize}!`);
+      // o PROJETO FUSÃO (src/data/projeto-fusao.js): ganhou, a fusão se desfaz
+      if (this.trainer.desfaz) { Glitch.hit(1.5); Audio2.glitch?.(); for (const l of this.trainer.desfaz) await this.say(l); }
+      if (this.trainer.flagVitoria) this.st.flags[this.trainer.flagVitoria] = true;
       // A CÂMERA DO ROTOMFONE (src/systems/fotos.js): líder, rival, amigo, gêmeo → foto juntos
       { const foto = fotoDaLuta(this.st, this.trainer); if (foto) await this.say(foto.tipo === "campeao" ? FOTO_TEXTO.campeao : FOTO_TEXTO.luta); }
       // AS INSÍGNIAS DE BRAGLITCH moram à parte (src/data/braglitch-mundo.js):
@@ -2357,60 +2409,34 @@ export class BattleScene {
     }
     if (m.type === "main") {
       const items = ["LUTAR", "MOCHILA", "POKÉMON", "FUGIR"];
-      const move = (d) => { m.index = (m.index + d + 4) % 4; Audio2.blip(); };
-      this.tentarArmarMega();
-      this.tentarArmarZ();
-      this.tentarArmarDynamax();
-      if (Input.consume("up")) move(-2);
-      if (Input.consume("down")) move(2);
-      if (Input.consume("left")) move(-1);
-      if (Input.consume("right")) move(1);
-      if (Input.consume("a")) {
-        Audio2.select();
-        if (m.index === 0) this.menu = { type: "moves", index: 0 };
-        else if (m.index === 1) this.menu = { type: "bag", index: 0 };
-        else if (m.index === 2) this.menu = { type: "party", index: this.playerIdx };
-        else this.run(this.tryFlee());
-      }
-      return;
-    }
-    if (m.type === "ordem") {
-      if (!m.forcada && (Input.consume("up") || Input.consume("down"))) { m.index = 1 - m.index; Audio2.blip(); }
-      if (Input.consume("a")) {
-        Audio2.select();
-        if (m.index === 0 || m.forcada) this.run(this.obedecerOrdem(m.slot));
-        else this.menu = { type: "desobedecer", index: 0, slot: m.slot };
-      }
-      return;
-    }
-    if (m.type === "desobedecer") {
-      const n = DESOBEDIENCIA.length;
-      const move = (d) => { m.index = (m.index + d + n) % n; Audio2.blip(); };
-      if (Input.consume("up")) move(-2);
-      if (Input.consume("down")) move(2);
-      if (Input.consume("left")) move(-1);
-      if (Input.consume("right")) move(1);
-      if (Input.consume("b")) { this.menu = { type: "ordem", index: 0, slot: m.slot }; Audio2.cancel(); }
-      if (Input.consume("a")) { Audio2.select(); this.run(this.desobedecer(m.slot, DESOBEDIENCIA[m.index])); }
+      panel(ctx, 2, 110, 236, 48);
+      drawText(ctx, "O QUE", 10, 122, PAL.ink);
+      drawText(ctx, `${this.mine.nickname} FARÁ?`, 10, 134, PAL.ink);
+      const bx = 128, by = 116;
+      items.forEach((it, i) => {
+        const x = bx + (i % 2) * 56, y = by + Math.floor(i / 2) * LINE_H;
+        drawText(ctx, it, x + 8, y, PAL.ink);
+        if (i === m.index) cursor(ctx, x, y);
+      });
+      this.marcaMega(ctx, 10, 146, true);
+      if (this.zArmado) drawText(ctx, "Z!", 92, 146, "#ffd166", { shadow: "#7a4a10" });
+      if (this.dyArmado) drawText(ctx, "MAX!", 60, 146, "#ff4060", { shadow: "#5a0010" });
       return;
     }
     if (m.type === "moves") {
-      const n = this.mine.moves.length;
-      const move = (d) => { m.index = (m.index + d + n) % n; Audio2.blip(); };
-      this.tentarArmarMega();
-      this.tentarArmarZ();
-      this.tentarArmarDynamax();
-      if (Input.consume("up")) move(-2);
-      if (Input.consume("down")) move(2);
-      if (Input.consume("left")) move(-1);
-      if (Input.consume("right")) move(1);
-      if (Input.consume("b")) { this.menu = { type: "main", index: 0 }; Audio2.cancel(); }
-      if (Input.consume("a")) {
-        const mv = this.mine.moves[m.index];
-        if (mv.pp <= 0) { Audio2.cancel(); return; }
-        Audio2.select();
-        this.run(this.playerTurn(m.index));
-      }
+      panel(ctx, 2, 110, 236, 48);
+      this.mine.moves.forEach((mv, i) => {
+        const d = DB.MOVES[mv.id];
+        const x = 8 + (i % 2) * 108, y = 116 + Math.floor(i / 2) * LINE_H;
+        drawText(ctx, d.name.slice(0, 14), x + 8, y, mv.pp > 0 ? PAL.ink : "#b04040");
+        if (i === m.index) cursor(ctx, x, y);
+      });
+      this.marcaMega(ctx, 203, 116);
+      const sel = this.mine.moves[m.index];
+      const d = DB.MOVES[sel.id];
+      drawText(ctx, `PP ${sel.pp}/${sel.ppMax}`, 10, 140, PAL.ink2);
+      drawText(ctx, d.type, 80, 140, DB.TYPE_COLOR[d.type] || PAL.ink2);
+      drawText(ctx, d.power ? `PWR ${d.power}` : "STATUS", 170, 140, PAL.ink2);
       return;
     }
     if (m.type === "bag") {
@@ -2621,6 +2647,7 @@ export class BattleScene {
         this.rastroDosOlhos(ctx, onde);
       }
     }
+    if (this.coracoes) this.desenharCoracoes(ctx);
     if (this.ballAnim) this.drawBall(ctx);
     if (this.sp.p.alpha > 0) {
       // a AURA DO VÍNCULO: na cor de quem joga, pulsando atrás dele (e
@@ -2850,13 +2877,15 @@ export class BattleScene {
     // adversário (em cima, à esquerda) cresce pra direita; a sua (embaixo, à
     // direita) cresce pra esquerda, pra não sair da tela.
     const nome = marca + mon.nickname.slice(0, 16);
-    const extra = Math.min(6, Math.max(0, [...nome].length - 10)) * 6;
+    const gen = simboloGenero(mon);               // ♂/♀ (src/systems/genero.js)
+    const extra = Math.min(6, Math.max(0, [...nome].length + (gen ? 1 : 0) - 10)) * 6;
     const w = (showHp ? 112 : 100) + extra;
     const h = showHp ? 40 : 30;
     if (x > 100) x -= extra;
     panel(ctx, x, y, w, h);
-    drawText(ctx, nome, x + 6, y + 5,
+    const fimNome = drawText(ctx, nome, x + 6, y + 5,
       mon.luminoso ? "#fff3b0" : mon.shiny ? "#d8a828" : mon.corrupt ? PAL.glitch : PAL.ink);
+    if (gen) drawText(ctx, gen, fimNome, y + 5, corGenero(mon));
     // o "M" é da MEGA; as formas de batalha (CARDUME, HERÓI) usam o mesmo
     // caminho e não são MEGA
     if (mon.megaDe && !DB.SPECIES[mon.species]?.formaDe) drawText(ctx, "M", x + w - 34, y + 5, PAL.glitch);

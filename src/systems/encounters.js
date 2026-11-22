@@ -6,6 +6,7 @@ import { fatorEstatua } from "./subterraneo.js";
 import { createMon, sortearBrilho, shiniesLiberados } from "./mon.js";
 import { alfaDoEvento } from "./raid.js";
 import { garantirEspecie } from "./fusao.js";
+import { fusaoDoMes, especieDoMes, apareceAqui, CHANCE_FUSAO_DO_MES } from "./fusaodomes.js";
 import { randRange, chance } from "../core/rng.js";
 
 /** Encontro dentro da 011GLITCHDIMENSION110.
@@ -109,6 +110,18 @@ export function rollEncounter(mapId, corruption = 0, glitchOn = false, sorte = 1
   const noLugarDela = !rara?.mapas || rara.mapas.includes(mapId);
   if (rara && noLugarDela && chance(rara.chance ?? 0) && garantirEspecie(rara.id)) {
     return { mon: createMon(rara.id, randRange(rara.min, rara.max), brilho), glitch: true };
+  }
+
+  // A FUSÃO DO MÊS (src/systems/fusaodomes.js): raríssima, na grama de Kanto,
+  // no nível de quem mora ali
+  if (apareceAqui(mapId) && chance(CHANCE_FUSAO_DO_MES)) {
+    const f = fusaoDoMes();
+    if (f && especieDoMes(f)) {
+      const min = Math.min(...table.map((e) => e.min)), max = Math.max(...table.map((e) => e.max));
+      const mon = createMon(f.id, randRange(min, max), brilho);
+      mon.fusaoDoMes = f.chave;
+      return { mon, glitch: false };
+    }
   }
 
   const total = table.reduce((s, e) => s + e.w, 0);

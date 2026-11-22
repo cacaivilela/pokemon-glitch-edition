@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>ilha torterra grade</title>
+<body style="background:#222">
+<script type="module">
+// A ILHA DO TORTERRA fora do jogo: o desenho de src/systems/ilhatorterra.js num
+// mar liso, com a grade dos tiles e o CASCO marcado (verde = anda, vermelho =
+// não anda). Pra acertar as medidas. Salva em dev/captures/ilhatorterra_grade.png.
+import { DB } from "/src/data/index.js";
+import { ILHA_TORTERRA as I } from "/src/data/ilha-torterra.js";
+import { desenharIlhaChao, tagDaIlha } from "/src/systems/ilhatorterra.js";
+import { pedirModelo, modeloPronto } from "/src/core/modelo3d.js";
+await DB.ready?.();
+pedirModelo("torterra", "/assets/modelos/torterra.glb", null, { draco: true });
+for (let k = 0; k < 150 && !modeloPronto("torterra"); k++) await new Promise((r) => setTimeout(r, 100));
+const q = new URLSearchParams(location.search);
+const W = 22 * 16, H = 20 * 16;
+const ow = { st: { player: { map: I.mapa, x: 0, y: 0 }, flags: {} }, diaDeHoje: () => 1,
+             ilhaT: { t: 1, acordado: q.has("acordado") ? 2 : 0 } };
+const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+c.fillStyle = "#3878b8"; c.fillRect(0, 0, W, H);
+const cx = 0, cy = 0;   // o mapa a partir do tile (0,0)
+desenharIlhaChao(ow, c, cx, cy);
+const actors = [];
+const heroi = new Image(); heroi.src = "/assets/sprites/overworld/ash.png"; await heroi.decode();
+actors.push({ y: I.meio.y + 1, draw: () => c.drawImage(heroi, 0, 0, 16, 32, (I.meio.x - 2) * 16, (I.meio.y + 1) * 16 - 16, 16, 32) });
+actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw());
+// a grade e o casco
+for (let y = 0; y < 20; y++) for (let x = 0; x < 22; x++) {
+  const t = tagDaIlha(ow, x, y);
+  c.strokeStyle = t === DB.TAG.FREE ? "rgba(0,255,0,.8)" : t === DB.TAG.BLOCK ? "rgba(255,0,0,.8)" : "rgba(255,255,255,.12)";
+  c.strokeRect(x * 16 + 0.5, y * 16 + 0.5, 15, 15);
+}
+for (const k of I.cara) { c.strokeStyle = "#ff0"; c.strokeRect((I.meio.x + k.dx) * 16 + 1.5, (I.meio.y + k.dy) * 16 + 1.5, 13, 13); }
+const big = document.createElement("canvas"); big.width = W * 3; big.height = H * 3;
+const B = big.getContext("2d"); B.imageSmoothingEnabled = false; B.drawImage(cv, 0, 0, W * 3, H * 3);
+await fetch("/__capture", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "ilhatorterra_grade" + (q.has("acordado") ? "_acordado" : ""), dataUrl: big.toDataURL(), log: "ok" }) });
+document.title = "PRONTO";
+</script>

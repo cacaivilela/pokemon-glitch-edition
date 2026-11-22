@@ -65,6 +65,9 @@ export const STORY = {
     ovoFicou: "ENTÃO EU GUARDO. ELE NÃO VAI A LUGAR NENHUM.",
     ovoPegou: "VOCÊ RECEBEU O {ITEM}! ELE RACHA PELA MOCHILA.",
     desistiu: "MUDOU DE IDEIA? TUDO BEM.",
+    // o segredo do DOCE RARO (voltas em torno da casa, src/systems/creche.js)
+    doceRaro: ["EI, VOCÊ! DE TANTO DAR VOLTA NA MINHA CASA, VOCÊ CHACOALHOU O PÉ DE DOCE DO QUINTAL!",
+               "VOCÊ RECEBEU {N} DOCE{S} RARO{S}!", "...NÃO CONTA PRA NINGUÉM, HEIN."],
     // o ovo rachando, pela mochila
     rachou: "VOCÊ SEGURA O {OVO}. ELE ESQUENTA, TREME E... RACHA!",
     nasceu: "NASCEU {MON}, NÍVEL {NIVEL}!",
@@ -209,6 +212,9 @@ export const STORY = {
     give: [
       "CONOR: ANTES DE IR, PEGA ISSO AQUI.",
       "É O VISOR-G.L.I.T.C.H. O PROFESSOR MONTOU COM PEÇA DE POKÉDEX VELHA.",
+      // o que a sigla quer dizer (pedido do CAIO, 13/nov/2026)
+      "G.L.I.T.C.H. QUER DIZER: GUIA LOCALIZADOR INTELIGENTE TRANSDIMENSIONAL DE CÓDIGOS HACKEADOS.",
+      "O PROFESSOR DEMOROU MAIS PRA INVENTAR O NOME DO QUE PRA MONTAR O VISOR.",
       "SEM ELE OS FRAGMENTOS DE PORTAL FICAM INVISÍVEIS — SEU OLHO SIMPLESMENTE PULA POR CIMA.",
       "COM ELE VOCÊ ENXERGA OS FRAGMENTOS E AINDA LÊ O NÍVEL MÉDIO DO QUE MORA DO OUTRO LADO.",
     ],

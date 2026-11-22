@@ -14,6 +14,7 @@ import { tirarArvores } from "./arvoreskanto.js";
 import { url } from "./base.js";
 import { DB } from "../data/index.js";
 import { fundoArt } from "./fundoarte.js";
+import { MAPAS_GEN4 as LISTA_GEN4 } from "./gen4lista.js";
 
 export const SpriteStore = {
   arvores: {},      // mapa -> as árvores 3D de Kanto (src/core/arvoreskanto.js)
@@ -122,16 +123,44 @@ export function mapArt(id) {
   return SpriteStore.maps[id];
 }
 
+const GEN4 = (() => { try { return new URLSearchParams(location.search).get("gen4") === "1"; } catch { return false; } })();
+const MAPAS_GEN4 = new Set(LISTA_GEN4);
+
 /** O arquivo do desenho do mapa (`over`: a camada de cima). Mapas IGUAIS
  *  guardam um arquivo só: o kanto.json diz em `png`/`pngOver` qual mapa tem o
  *  arquivo (tools/compacta_mapas.py). */
 export function arquivoMapa(id, over = false) {
+  // TESTE DO ESTILO GEN 4 (22/nov/2026): ?gen4=1 troca os mapas que já têm
+  // desenho novo em assets/maps/gen4 (tools/gen4/*.py). Sem isso, FireRed.
+  if (GEN4 && MAPAS_GEN4.has(id)) return `assets/maps/gen4/${id}${over ? "_over" : ""}.png`;
   const arq = DB.KANTO?.[id]?.arte || id;
   const g = DB.KANTO?.[arq];
   return over ? `assets/maps/${g?.pngOver || arq}_over.png` : `assets/maps/${g?.png || arq}.png`;
 }
 
 export const mapOverlay = (id) => SpriteStore.maps[id + "_over"] || null;
+
+/** O MAPA VIZINHO, do jeito que aparece colado na borda (como no FireRed: a
+ *  rota já está desenhada do lado da cidade): o chão com a camada de cima
+ *  colada. As árvores 3D dele o overworld desenha à parte, como as do seu mapa
+ *  (é por isso que aqui vai o desenho SEM elas). Guardado por mapa; refeito
+ *  quando o desenho muda (as árvores saem depois que o PNG carrega). */
+const vizinhas = new Map();
+export function mapArtVizinho(id) {
+  const base = mapArt(id);
+  if (!base) return null;
+  const over = mapOverlay(id);
+  if (!over) return base;
+  const c = vizinhas.get(id);
+  if (c && c.b === base && c.over === over) return c.cv;
+  const cv = document.createElement("canvas");
+  cv.width = base.width; cv.height = base.height;
+  const g = cv.getContext("2d");
+  g.drawImage(base, 0, 0);
+  g.drawImage(over, 0, 0);
+  vizinhas.set(id, { b: base, over, cv });
+  return cv;
+}
 /** as árvores 3D do mapa de Kanto (src/core/arvoreskanto.js), ou null */
 export const arvoresDoMapa = (id) => SpriteStore.arvores[id] || null;
 

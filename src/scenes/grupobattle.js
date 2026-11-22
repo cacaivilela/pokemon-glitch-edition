@@ -30,7 +30,7 @@ import { Glitch } from "../systems/glitchfx.js";
 import { cenaDoGolpe } from "../systems/cutscenes.js";
 import { veu, temCeu } from "../systems/ciclo.js";
 import { fator } from "../systems/acampamento.js";
-import { partes } from "../systems/fusao.js";
+import { partes, garantirEspecie } from "../systems/fusao.js";
 import { limpar, limparTudo } from "../systems/glitchboost.js";
 import { reverterMega, reverterTudo, megaEvoluir } from "../systems/mega.js";
 import { tocarMega } from "./mega.js";
@@ -107,6 +107,7 @@ export class GrupoBattleScene {
     this.trainer = args.trainer || null;
     this.npcKey = args.npcKey || null;
     const montar = (party) => party.map((p) => {
+      if (!DB.SPECIES[p.id]) garantirEspecie(p.id);     // a fusão do time só existe depois de montada
       const m = createMon(p.id, p.lvl, { corrupt: !!p.corrupt, shiny: !!p.shiny });
       if (p.mega) m.megaNaEntrada = p.mega;     // MEGA EVOLUI assim que entra
       return m;

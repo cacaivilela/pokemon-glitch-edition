@@ -395,7 +395,9 @@ export const MAPS = {
   // (`creche`, lido em talkTo; a conta está em src/systems/creche.js).
   route5: {
     lockedWarps: { "23,25": "A CRECHE. A PORTA ESTÁ TRANCADA — O SENHOR ESTÁ AQUI NA FRENTE." },
-    addNpcs: [{ id: "creche", x: 22, y: 26, dir: "right", sprite: "velho", creche: true, lines: [] }],
+    // o senhor fica do LADO da casa (27,26), fora do anel: no pé da porta ele
+    // trancava a volta em torno dela (o segredo do doce raro, src/systems/creche.js)
+    addNpcs: [{ id: "creche", x: 27, y: 26, dir: "left", sprite: "velho", creche: true, lines: [] }],
   },
 
   // O MONTANHISTA DO MONTE LUA. As duas metades da ROTA 4 só se ligam por

@@ -85,7 +85,12 @@ export function talvezComecarSurto(st) {
   const tabela = DB.MAPS[mapa].encounters.filter((e) => podeTerSurto(e.id));
   if (!tabela.length) { st.surtoDepois = agora() + 60000; return null; }
   const e = tabela[Math.floor(Math.random() * tabela.length)];
-  st.surto = { mapa, especie: e.id, min: e.min || 5, max: e.max || e.min || 5, restam: SURTO.quantos, ate: agora() + SURTO.dura };
+  // o RANDOMIZADOR (mods/randomizador.js) manda a lista: o surto vem com um
+  // bicho QUALQUER dela, no nível do mato daquele mapa
+  const sorteaveis = (DB.SURTO_ALEATORIO || []).filter(podeTerSurto);
+  // (sem a lista mas com o NENHUM ESCAPA, o bicho do mato já vira o sorteado aqui)
+  const especie = sorteaveis.length ? sorteaveis[Math.floor(Math.random() * sorteaveis.length)] : (DB.RANDOM_ESPECIE?.(e.id) || e.id);
+  st.surto = { mapa, especie, min: e.min || 5, max: e.max || e.min || 5, restam: SURTO.quantos, ate: agora() + SURTO.dura };
   return st.surto;
 }
 
@@ -100,7 +105,9 @@ export function textoDoSurto(chave, s, extra = {}) {
  *  dizer (ou null se não era do surto). */
 export function contarSurto(st, mon) {
   const s = surtoAtivo(st);
-  if (!s || !mon || mon.species !== s.especie || st.player?.map !== s.mapa) return null;
+  const doSurto = !!mon?.doSurto;
+  if (mon) delete mon.doSurto;
+  if (!s || !mon || (mon.species !== s.especie && !doSurto) || st.player?.map !== s.mapa) return null;
   s.restam--;
   if (s.restam <= 0) {
     const t = textoDoSurto("acabou", s);

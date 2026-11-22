@@ -1,0 +1,2 @@
+// Mapas que já têm desenho GEN 4 (gerado por tools/gen4/converte.py).
+export const MAPAS_GEN4 = ["celadon_city", "cerulean_city", "cinnabar_island", "fuchsia_city", "lavender_town", "pallet", "pewter_city", "route1", "route10", "route11", "route12", "route13", "route14", "route15", "route16", "route17", "route18", "route19", "route2", "route20", "route21_north", "route21_south", "route22", "route23", "route24", "route25", "route3", "route4", "route5", "route6", "route7", "route8", "route9", "saffron_city", "vermilion_city", "viridian", "viridian_forest"];

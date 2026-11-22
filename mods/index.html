@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODS — Pokémon Glitch Edition</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230e0b18'/><text y='.9em' font-size='78'>🧩</text></svg>">
+<style>
+  :root {
+    --bg: #14101f; --panel: #1e1830; --panel2: #272040; --line: #3d3160;
+    --ink: #f4f2ff; --ink2: #a99ec9; --glitch: #b455ff; --neon: #00ffcc; --ok: #59d99b; --warn: #ffd166; --bad: #e0524a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  header { padding: 14px 18px; border-bottom: 2px solid var(--line); background: linear-gradient(180deg, #1b2c3c, #14101f); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
+  h1 span { color: var(--neon); }
+  .sub { color: var(--ink2); }
+  header a { color: var(--neon); margin-left: auto; font-size: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h2.sec { font-size: 12px; letter-spacing: 2px; color: var(--ink2); margin: 20px 0 8px; }
+  .mod { background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .mod.on { border-color: var(--neon); box-shadow: 0 0 0 2px rgba(0,255,204,.18); }
+  .topo { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
+  .mod h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: 2px; color: var(--neon); }
+  .mod p { margin: 0 0 6px; }
+  .mod .meu { color: var(--glitch); font-size: 11px; }
+  .erro { color: var(--bad); font-size: 11px; margin-top: 6px; white-space: pre-wrap; }
+  .opcoes { margin-top: 8px; display: grid; gap: 4px; }
+  .opcoes label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  button, .botao { font: inherit; background: var(--panel2); color: var(--ink); border: 2px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; text-decoration: none; display: inline-block; }
+  button:hover, .botao:hover { border-color: var(--neon); }
+  button.on { background: var(--neon); border-color: var(--neon); color: #08201a; font-weight: bold; }
+  button.perigo:hover { border-color: var(--bad); color: var(--bad); }
+  .add { background: var(--panel); border: 2px dashed var(--line); border-radius: 8px; padding: 14px; }
+  pre { background: #0d0a16; border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; font-size: 12px; }
+  code { color: var(--neon); }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td { border-bottom: 1px solid var(--line); padding: 5px 6px; vertical-align: top; }
+  td:first-child { color: var(--neon); white-space: nowrap; }
+  .rodape { color: var(--ink2); font-size: 11px; margin-top: 16px; }
+  .ok { color: var(--ok); }
+  a { color: var(--neon); }
+</style>
+</head>
+<body>
+<header>
+  <h1>mods<span>glitch</span></h1>
+  <div class="sub">mude o jogo do seu jeito — ligue, desligue, faça o seu</div>
+  <a href="../">← voltar pro jogo</a>
+</header>
+
+<main>
+  <h2 class="sec">PRONTOS</h2>
+  <div id="prontos"></div>
+
+  <h2 class="sec">OS SEUS</h2>
+  <div id="meus"></div>
+  <div class="add">
+    <p><b>ADICIONAR MOD:</b> escolha um arquivo <code>.js</code> de mod no seu computador.</p>
+    <div class="acoes">
+      <label class="botao">ESCOLHER ARQUIVO <input id="arquivo" type="file" accept=".js,text/javascript" hidden></label>
+      <a class="botao" href="exemplo.js" download="meu-mod.js">BAIXAR O EXEMPLO</a>
+    </div>
+    <div id="addmsg"></div>
+  </div>
+
+  <h2 class="sec">COMO FAZER UM MOD</h2>
+  <div class="mod">
+    <p>1. Clique em <b>BAIXAR O EXEMPLO</b>. Vem um arquivo <code>meu-mod.js</code>.</p>
+    <p>2. Abra ele num editor de texto e mude o que quiser. Cada parte tem um comentário dizendo o que faz.</p>
+    <p>3. Volte aqui, clique em <b>ESCOLHER ARQUIVO</b> e pegue o seu arquivo. Ele aparece em OS SEUS. Aí é só <b>LIGAR</b> e dar F5 no jogo.</p>
+    <p>4. Mudou o arquivo? Adicione de novo, com o mesmo nome: ele troca o antigo.</p>
+    <p>O mod é um objeto. Tudo nele é opcional:</p>
+    <table>
+      <tr><td>nome</td><td>o nome que aparece aqui</td></tr>
+      <tr><td>especies</td><td>Pokémon novos (ou troque um que existe pelo id dele)</td></tr>
+      <tr><td>golpes</td><td>golpes novos</td></tr>
+      <tr><td>encontros</td><td>troca a lista inteira de selvagens de um mapa</td></tr>
+      <tr><td>encontrosExtra</td><td>põe selvagens a mais num mapa</td></tr>
+      <tr><td>npcs</td><td>personagens num mapa (com fala, e até time de treinador)</td></tr>
+      <tr><td>placas</td><td>placas num mapa</td></tr>
+      <tr><td>evolucoes</td><td>como um Pokémon evolui</td></tr>
+      <tr><td>presentes</td><td>códigos de PRESENTE MISTERIOSO</td></tr>
+      <tr><td>musicaDoMapa</td><td>a música de um mapa</td></tr>
+      <tr><td>config</td><td>regras do jogo (ex.: <code>shinyOdds</code>)</td></tr>
+      <tr><td>opcoes</td><td>caixinhas de liga/desliga que aparecem aqui na página</td></tr>
+      <tr><td>usaSemente</td><td>mostra o botão NOVA SEMENTE (pra sorteios)</td></tr>
+      <tr><td>aplicar(DB, api)</td><td>pra mexer em qualquer coisa do jogo. <code>api.opcoes</code> = as caixinhas, <code>api.semente</code> = o número da semente</td></tr>
+    </table>
+    <pre id="exemploCurto">export default {
+  nome: "SHINY FÁCIL",
+  config: { shinyOdds: 512 },
+};</pre>
+    <p>O <a href="randomizador.js" target="_blank">RANDOMIZADOR</a> e o <a href="exemplo.js" target="_blank">EXEMPLO</a> são mods de verdade: dá pra abrir e ver como foram feitos.</p>
+  </div>
+
+  <p class="rodape">A escolha fica neste navegador, não no save. Vale no próximo carregamento do jogo: se ele já estiver aberto, dê F5 lá. Por link: <code>?mod=randomizador</code> (<code>?mod=nenhum</code> desliga todos). Cuidado: desligar um mod com um Pokémon dele na equipe ou no PC pode estragar o save. Solte ele antes.</p>
+</main>
+
+<script type="module">
+import * as M from "../src/systems/mods.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pacotes = new Map();          // id -> o objeto do mod (pra mostrar as opções)
+
+async function cartao(m) {
+  let pk = pacotes.get(m.id), erro = "";
+  if (!pk) {
+    try { pk = await M.importar(m); pacotes.set(m.id, pk); }
+    catch (e) { erro = String(e?.message || e); }
+  }
+  const on = M.estaLigado(m.id);
+  const div = document.createElement("div");
+  div.className = "mod" + (on ? " on" : "");
+  const opc = pk ? M.opcoesDe(m.id, pk) : {};
+  div.innerHTML = `
+    <div class="topo">
+      <div>
+        <h3>${esc(pk?.nome || m.nome)}</h3>
+        ${m.descricao ? `<p>${esc(m.descricao)}</p>` : ""}
+        ${m.meu ? `<div class="meu">MOD SEU</div>` : ""}
+      </div>
+      <button class="${on ? "on" : ""}" data-ligar>${on ? "LIGADO" : "DESLIGADO"}</button>
+    </div>
+    ${(pk?.opcoes || []).length ? `<div class="opcoes">${pk.opcoes.map((o) => `
+      <label><input type="checkbox" data-opc="${esc(o.id)}" ${opc[o.id] ? "checked" : ""}> ${esc(o.nome)}</label>`).join("")}</div>` : ""}
+    <div class="acoes">
+      ${pk?.usaSemente ? `<button data-semente>NOVA SEMENTE</button> <span class="sub">semente: <code>${M.semente(m.id)}</code></span>` : ""}
+      ${m.meu ? `<button class="perigo" data-apagar>APAGAR</button>` : ""}
+    </div>
+    ${erro ? `<div class="erro">ESTE MOD TEM UM ERRO: ${esc(erro)}</div>` : ""}`;
+  div.querySelector("[data-ligar]").onclick = () => { M.ligar(m.id, !on); desenhar(); };
+  div.querySelectorAll("[data-opc]").forEach((cb) => cb.onchange = () => M.mudarOpcao(m.id, cb.dataset.opc, cb.checked));
+  const sem = div.querySelector("[data-semente]");
+  if (sem) sem.onclick = () => { M.novaSemente(m.id); desenhar(); };
+  const ap = div.querySelector("[data-apagar]");
+  if (ap) ap.onclick = () => { if (confirm(`APAGAR O MOD ${m.nome}?`)) { M.apagarMeu(m.id); pacotes.delete(m.id); desenhar(); } };
+  return div;
+}
+
+async function desenhar() {
+  const pr = $("#prontos"), me = $("#meus");
+  const lista = M.todos();
+  const a = await Promise.all(lista.filter((m) => !m.meu).map(cartao));
+  const b = await Promise.all(lista.filter((m) => m.meu).map(cartao));
+  pr.replaceChildren(...a);
+  me.replaceChildren(...(b.length ? b : [Object.assign(document.createElement("p"), { className: "sub", textContent: "Nenhum ainda. Adicione um aqui embaixo." })]));
+}
+
+$("#arquivo").onchange = async (ev) => {
+  const f = ev.target.files?.[0];
+  ev.target.value = "";
+  if (!f) return;
+  const msg = $("#addmsg");
+  const codigo = await f.text();
+  try {
+    const pk = await M.importar({ codigo });
+    if (!pk || typeof pk !== "object") throw new Error("o arquivo não tem export default { ... }");
+    const nome = pk.nome || f.name.replace(/\.js$/i, "");
+    const id = M.guardarMeu(nome, codigo, pk.descricao || "");
+    pacotes.delete(id);
+    msg.innerHTML = `<p class="ok">PRONTO! ${esc(String(nome).toUpperCase())} ENTROU EM "OS SEUS". LIGUE ELE E DÊ F5 NO JOGO.</p>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="erro">NÃO DEU PRA ADICIONAR: ${esc(e?.message || e)}</div>`;
+  }
+  desenhar();
+};
+
+desenhar();
+</script>
+</body>
+</html>

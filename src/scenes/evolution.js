@@ -506,7 +506,7 @@ export class EvolutionScene {
     }
     let novaCasca = null;
     if (evo && casca && DB.SPECIES[casca] && st.party.length < 6) {
-      novaCasca = createMon(casca, this.mon.level);
+      novaCasca = createMon(casca, this.mon.level, { semRandom: true });
       st.party.push(novaCasca);
       st.seen[casca] = st.caught[casca] = true;
     }

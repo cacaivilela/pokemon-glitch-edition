@@ -153,10 +153,11 @@ export function partes(id) {
 
 /** As fusões daquela dupla que já vêm escritas: as do jogo primeiro, depois as
  *  que jogadores publicaram pela oficina. */
-export function fichasProntas(cabeca, corpo, pernas = "") {
+export function fichasProntas(cabeca, corpo, pernas = "", comSecretas = false) {
   const k = chaveFicha(cabeca, corpo, pernas);
   const lista = [
-    ...(DB.FUSOES?.[k] || []).map((f) => ({ ...f, origem: "jogo" })),
+    // as SECRETAS (campo `codigo`) não aparecem no C: só entram digitando o código
+    ...(DB.FUSOES?.[k] || []).filter((f) => comSecretas || !f.codigo).map((f) => ({ ...f, origem: "jogo" })),
     ...(DB.FUSOES_FEITAS?.[k] || []).map((f) => ({ ...f, origem: "jogador" })),
   ].filter((f) => f?.id);
   // mesma ficha no arquivo e no download: a do arquivo manda
@@ -165,7 +166,15 @@ export function fichasProntas(cabeca, corpo, pernas = "") {
 }
 
 export const fichaPronta = (cabeca, corpo, variante, pernas = "") =>
-  fichasProntas(cabeca, corpo, pernas).find((f) => f.id === variante) || null;
+  fichasProntas(cabeca, corpo, pernas, true).find((f) => f.id === variante) || null;
+
+/** A FUSÃO SECRETA daquela dupla que termina com o que foi digitado (o código
+ *  BLASTOISE+VENUSAUR: T-O-R-T-E-R-R-A). Devolve o id da variante ou "". */
+export function fusaoSecreta(cabeca, corpo, digitado) {
+  const f = (DB.FUSOES?.[chaveFicha(cabeca, corpo, "")] || [])
+    .find((x) => x.codigo && String(digitado).endsWith(x.codigo));
+  return f?.id || "";
+}
 
 /** Tudo que aquela dupla pode virar, na ordem em que o C passa por elas. */
 export function variantes(cabeca, corpo, pernas = "") {
@@ -240,6 +249,20 @@ export function montarEspecie(cabecaId, corpoId, variante = "", pernasId = "") {
  *  continua vindo dos dois Pokémon. */
 function comFicha(sp, ficha) {
   if (!ficha) return sp;
+  // VIRA OUTRA ESPÉCIE (BLASTOISE+VENUSAUR = TORTERRA): nome, tipos, atributos,
+  // golpes e desenho são os dela; só o id continua de fusão, pra poder separar
+  const e = ficha.vira && DB.SPECIES?.[ficha.vira];
+  if (e) {
+    sp.name = e.name;
+    sp.types = [...e.types];
+    sp.base = { ...e.base };
+    sp.bst = e.bst || Object.values(e.base).reduce((a, b) => a + b, 0);
+    if (e.learnset) sp.learnset = e.learnset;
+    sp.virou = e.id;
+    if (ficha.lore) sp.dexText = ficha.lore;
+    sp.ficha = true;
+    return sp;
+  }
   if (ficha.nome) sp.name = String(ficha.nome).slice(0, cfg().nomeMax || 11);
   if (ficha.tipos?.length) sp.types = ficha.tipos.slice(0, sp.fusao?.pernas ? 3 : 2);
   if (ficha.crescimento) {
@@ -328,6 +351,7 @@ export function fundir(cabeca, corpo, variante = "", pernas = null) {
     ivs[k] = Math.round(todos.reduce((n, m) => n + (m.ivs?.[k] || 0), 0) / todos.length);
   }
   const mon = createMon(sp.id, level, {
+    semRandom: true,          // a fusão é dos SEUS: o RANDOMIZADOR não mexe
     ivs,
     shiny: todos.some((m) => m.shiny),
     luminoso: todos.some((m) => m.luminoso),
@@ -413,7 +437,7 @@ export function separar(fus) {
   const sair = (guardado, especie) => {
     let mon = null;
     if (guardado && DB.SPECIES[guardado.species]) mon = clone(guardado);
-    else if (DB.SPECIES[especie]) mon = createMon(especie, fus.level);   // save mexido à mão
+    else if (DB.SPECIES[especie]) mon = createMon(especie, fus.level, { semRandom: true });   // save mexido à mão
     if (!mon) return null;
     delete mon.fusao;
     mon.level = Math.max(1, Math.min(100, Math.max(mon.level || 1, fus.level)));

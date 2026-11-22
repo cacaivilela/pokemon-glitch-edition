@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- OS ROBÔS DA EQUIPE ROCKET (src/systems/robosrocket.js): abre o jogo com
+     ?robo=<id>, chega perto, passa o lema, bate e tira fotos da luta.
+     Uso: /dev/roboscheck.html?robo=kangaskhan  (fotos em dev/captures/robo_<id>_N.png) -->
+<meta charset="utf-8"><title>roboscheck</title>
+<body style="background:#222">
+<script type="module">
+const q = new URLSearchParams(location.search), id = q.get("robo") || "kangaskhan";
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const f = document.createElement("iframe");
+f.style.cssText = "width:240px;height:160px;border:0";
+// perfil próprio: NUNCA gravar no save.json de quem joga
+f.src = `../index.html?robo=${id}&perfil=roboscheck_${id}`;
+document.body.appendChild(f);
+for (let i = 0; i < 50 && !f.contentDocument?.getElementById("screen"); i++) await espera(100);
+await espera(2500);
+const tecla = (code) => { for (const type of ["keydown", "keyup"]) f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code, key: code })); };
+for (let i = 0; i < 6; i++) { await espera(400); tecla("Enter"); }
+const ev = (s) => { try { return String(f.contentWindow.eval(s)); } catch (e) { return "ERRO " + e; } };
+let log = [];
+const foto = async (n) => {
+  const dataUrl = f.contentDocument.getElementById("screen").toDataURL();
+  await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: `robo_${id}_${n}`, dataUrl, log: log.join("\n") }) });
+};
+log.push(ev(`(() => { const o = window.game.scenes.top; const R = o.robo; return o.constructor.name + " mapa " + o.st.player.map + " robo " + (R ? R.def.id : "nenhum") + " party " + o.st.party.map(m => m.species + m.level).join(","); })()`));
+// chega perto
+ev(`(() => { const o = window.game.scenes.top; const R = o.robo.def; o.st.player.x = R.x + (R.id === "gyarados" ? -2 : 0); o.st.player.y = R.y + (R.id === "gyarados" ? -3 : 5); if (R.id === "megamegameowth") o.st.player.x = R.x + 4; if (R.id === "kangaskhan") { o.st.player.x = 20; o.st.player.y = 29; } o.sub = null; })()`);
+await espera(800);
+log.push(ev(`(() => { const o = window.game.scenes.top; return "falando " + o.robo?.falando + " dlg " + o.dlg.active; })()`));
+await foto(1);
+for (let i = 0; i < 400 && ev("window.game.scenes.top.dlg.active") === "true"; i++) { await espera(150); tecla("Enter"); }
+await espera(1500);
+log.push(ev(`(() => { const o = window.game.scenes.top; return "ativo " + o.robo?.ativo + " chefes " + o.robo?.chefes.map(b => b.c.nome + " " + b.mon.hp + "/" + b.mon.maxHp + " " + b.estado + " @" + b.x.toFixed(1) + "," + b.y.toFixed(1)).join(" | "); })()`));
+await foto(2);
+for (let i = 0; i < 8; i++) { tecla(["Digit2", "Digit3", "Digit4"][i % 3]); await espera(900); }
+log.push(ev(`(() => { const o = window.game.scenes.top; return "depois de bater: " + o.robo?.chefes.map(b => b.mon.hp + "/" + b.mon.maxHp).join(" | ") + " meu " + o.quemSegue()?.hp; })()`));
+await foto(3);
+// derruba todos
+ev(`(() => { const o = window.game.scenes.top; for (const b of o.robo.chefes) b.mon.hp = 0; })()`);
+await espera(900);
+await foto(4);
+await espera(2200);
+log.push(ev(`(() => { const o = window.game.scenes.top; return "fim " + !!o.robo?.fim + " dlg " + o.dlg.active + " flag " + o.st.flags["robo_${id}"]; })()`));
+await foto(5);
+document.title = "PRONTO";
+</script>

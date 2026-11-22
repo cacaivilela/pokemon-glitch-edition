@@ -96,6 +96,8 @@
         <option value="assets/sprites/pokemon/10120.png">ZYGARDE COMPLETO</option>
         <option value="assets/sprites/pokemon/718.png">ZYGARDE 50%</option>
         <option value="assets/sprites/pokemon/10181.png">ZYGARDE 10%</option>
+        <option value="assets/sprites/pokemon/150.png">MEWTWO</option>
+        <option value="assets/sprites/trainers/giovanni.png">GIOVANNI</option>
       </select>
       <label style="margin-top:6px">transparência <input type="range" id="refA" min="0" max="100" value="30"></label>
     </div>
@@ -167,6 +169,13 @@ const CORES = q.get("cores") === "froakie" ? [
   // as da CÉLULA DE ZYGARDE: o verde-limão, o contorno, o branco do olho e o NÚCLEO vermelho
   null, "#080808", "#3a2810", "#506018", "#509018", "#80c828", "#b0e848", "#e8ffb0",
   "#fafaf0", "#c8d0b8", "#60b028", "#305010", "#e02828", "#8c1018", "#ffaaa0", "#ff786e",
+] : q.get("cores") === "glitch" ? [
+  // as da GLITCH DIMENSION: o vazio quase preto, os roxos do chão, os azuis
+  // da água quebrada e os neons (verde-água, rosa, lilás e branco)
+  null, "#080808", "#0a0416", "#140a24", "#22103a", "#341a56",
+  "#4a2878", "#62389a", "#8050c0", "#a070e0", "#c8a0ff", "#06142e",
+  "#0c2850", "#14407a", "#2068b0", "#3c9ae0", "#02302a", "#0a6a58",
+  "#16a888", "#00ffcc", "#b455ff", "#ff0066", "#ff7ab8", "#fefefe",
 ] : q.get("cores") === "carnaval" ? [
   // as do CARNAVAL: plumas, paetê e serpentina
   null, "#080808", "#fefefe", "#ffe46a", "#f8b800", "#c87800",

@@ -30,7 +30,11 @@ export const SEGURAVEIS = {
   // a PEDRA DO TROVÃO também se segura: com um FANTASMA (do tipo, ou que sabe
   // golpe FANTASMA) ela volta ASSOMBRADA — é a que evolui o MONSTELITO. No
   // bicho que ela evolui (PIKACHU, EEVEE...) ela continua sendo usada, não dada.
-  "pedra do trovão": { efeito: "assombrar", desc: "SE UM POKÉMON FANTASMA SEGURAR ESTA PEDRA, ELA VOLTA ASSOMBRADA." },
+  "pedra do trovão": { efeito: "assombrar", desc: "SE UM FANTASMA SEGURAR, ELA VOLTA ASSOMBRADA. SE UM LUTADOR SEGURAR, ELA VOLTA LUTADORA." },
+  // as outras duas pedras do EEVEE também mudam na mão certa (src/systems/segurar.js,
+  // PEDRAS_MUDADAS): é assim que nascem o PAVOREON e o MELTEON
+  "pedra da água": { efeito: "assombrar", desc: "SE UM POKÉMON FANTASMA SEGURAR ESTA PEDRA, ELA VOLTA ASSOMBRADA." },
+  "pedra do fogo": { efeito: "assombrar", desc: "SE UM POKÉMON DE METAL SEGURAR ESTA PEDRA, ELA VOLTA METÁLICA." },
   // ---- de tipo (+20%)
   "lenço de seda": { tipo: "NORMAL" },
   "carvão": { tipo: "FOGO" },
@@ -124,6 +128,10 @@ export const SEGURAR_TEXTO = {
   tirou: "VOCÊ PEGOU {ITEM} DE VOLTA.",
   // a PEDRA DO TROVÃO que ficou com um FANTASMA (src/systems/segurar.js)
   assombrou: "A PEDRA VOLTOU FRIA... E TEM UM ROSTINHO DE PONTINHOS AZUIS PISCANDO DENTRO DELA.",
+  // as pedras do EEVEE (src/data/eeveelucoes.js)
+  assombrouAgua: "A PEDRA DA ÁGUA VOLTOU ROXA... A ÁGUA DE DENTRO FAZ ONDA SOZINHA, COMO SE TIVESSE ALGUÉM NADANDO.",
+  lutou: "A PEDRA DO TROVÃO VOLTOU AMASSADA EM FORMA DE PUNHO... E DÁ CHOQUE QUANDO VOCÊ FECHA A MÃO.",
+  derreteu: "A PEDRA DO FOGO VOLTOU PESADA E PRATEADA... TEM METAL DERRETIDO BRILHANDO DENTRO DELA.",
   // a batalha
   sobras: "{MON} RECUPEROU UM POUCO DE HP COM AS SOBRAS.",
   foco: "{MON} AGUENTOU FIRME COM A FAIXA DO FOCO!",

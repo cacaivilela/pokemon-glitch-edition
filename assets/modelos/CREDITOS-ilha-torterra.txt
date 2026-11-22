@@ -1,0 +1,4 @@
+torterra.glb (389), kyogre.glb (382), groudon.glb (383), rayquaza.glb (384)
+baixados em 13/nov/2026 de https://github.com/Pokemon-3D-api/assets (models/opt/regular/)
+Licença do repositório: MIT. Os modelos vieram do Sketchfab (cada um com o autor dele).
+Vêm apertados no DRACO: pedirModelo(..., { draco: true }).

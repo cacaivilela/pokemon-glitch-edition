@@ -115,6 +115,8 @@ const posPos = await import("./pos-pos.js" + V);   // o PÓS-PÓS-GAME (KYOGRE x
 const portal = await import("./portal-paradoxo.js" + V);
 const secretos = await import("./portal-secretos.js" + V);   // o PORTAL PARADOXO (as runas e os mapas secretos)
 const windsWaves = await import("./winds-waves.js" + V);   // BROWT, POMBON e GECQUA (o PRESENTE MISTERIOSO)
+const eeveelucoes = await import("./eeveelucoes.js" + V);   // PAVOREON, PUNCHEON e MELTEON (pedras transformadas)
+const projetoFusao = await import("./projeto-fusao.js" + V);   // o PROJETO FUSÃO da ROCKET: capangas + GIOVANNI-MEWTWO
 // LUMIOSE (CIDADE): a de andar por Lumiose fora da batalha (src/data/musica-lumiose-cidade.js)
 const musicaLumioseCidade = await import("./musica-lumiose-cidade.js" + V);
 // KALOS (src/data/kalos.js): a LUMIOSE do Legends Z-A e o avião
@@ -336,7 +338,7 @@ function mergeMaps(kanto, authored) {
       // compra ao lado de bola. Jogadas no fim, a GREAT BALL aparecia depois
       // das cinco pedras de evolução e dos ingredientes de sanduíche.
       // + a CURA, os X da batalha, os novos de segurar e a BICICLETA (src/data/itens-uso.js)
-      const novas = [...bolas.ESTOQUE_BOLAS, ...itensUso.ESTOQUE_USO].filter((x) => !tem.has(x.item));
+      const novas = [...bolas.ESTOQUE_BOLAS, ...bolas.ESTOQUE_FRUTAS, ...itensUso.ESTOQUE_USO].filter((x) => !tem.has(x.item));
       const i = npc.shop.findIndex((x) => x.item === "poké bola");
       const comBolas = i < 0 ? [...npc.shop, ...novas]
         : [...npc.shop.slice(0, i + 1), ...novas, ...npc.shop.slice(i + 1)];
@@ -636,6 +638,8 @@ Object.assign(ESPECIES_BASE, vinculo.especiesVinculo(ESPECIES_BASE));
 Object.assign(ESPECIES_BASE, secretos.SECRETOS);
 Object.assign(ESPECIES_BASE, areaZero.PARADOXOS_AREA_ZERO);
 Object.assign(ESPECIES_BASE, conectador.FORMAS_CONECTADAS);   // as formas JUNTAS (o CONECTADOR DE LENDAS)   // os PARADOXOS novos da ÁREA ZERO   // os POKÉMON SECRETOS do PORTAL PARADOXO
+Object.assign(ESPECIES_BASE, eeveelucoes.EEVEELUCOES);   // as eeveeluções de pedra transformada
+Object.assign(ESPECIES_BASE, projetoFusao.FUSOES_ROCKET);   // pessoa + pokémon (src/data/projeto-fusao.js)
 Object.assign(ESPECIES_BASE, windsWaves.WINDS_WAVES);   // os iniciais de WINDS AND WAVES (src/data/winds-waves.js)
 /** true quando a ilha está sendo desenhada aqui, e não veio do decomp */
 export const ILHA_GERADA = !kanto?.birth_island;
@@ -654,6 +658,7 @@ export function buildDB() {
   areaZero.porHelicoptero(db);
   espaco.porBaseEspacial(db);       // o FOGUETE em CINNABAR (depois da LIGA)
   fabrica.porFabrica(db);
+  projetoFusao.porProjetoFusao(db);   // os capangas fundidos e o GIOVANNI-MEWTWO no ESCONDERIJO ROCKET
   // OS FORASTEIROS (src/data/forasteiros.js): bicho de outra região em Kanto, um pouco mais raro
   porForasteiros(db, Object.keys(kanto || {}).filter((id) => !String(id).startsWith("espaco")));
   porForasteirosNasRegioes(db);       // e em BRAGLITCH, KALOS, ÁREA ZERO e no ESPAÇO
@@ -799,6 +804,7 @@ function montarDB() {
     DIM_LOOT: loot.DIM_LOOT,
     DIM_LOOT_COUNT: loot.DIM_LOOT_COUNT,
     DIM_LOOT_SPREAD: loot.DIM_LOOT_SPREAD,
+    TRES_PEDRAS_EEVEE: eeveelucoes.TRES_PEDRAS_EEVEE,
     EVOLUTIONS: { ...evo.EVOLUTIONS },
     EVO_ITEMS: evo.EVO_ITEMS,
     PRE_EVOLUCAO: evo.PRE_EVOLUCAO,

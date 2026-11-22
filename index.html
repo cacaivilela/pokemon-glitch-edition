@@ -82,6 +82,7 @@
       🧬 <a href="fusionglitch/">FUSIONGLITCH — criar fusões</a>
       &middot; 🔊 <a href="estudio/">ESTÚDIO DE GRITOS — editar os sons dos Pokémon</a>
       &middot; 🎁 <a href="dlc/">DLC — pacotes extras</a>
+      &middot; 🧩 <a href="mods/">MODS — mude o jogo (tem RANDOMIZADOR)</a>
       &middot; 🐾 <a href="pokesave/">POKÉSAVE — jogar como um Pokémon</a>
       <span id="locais" hidden>
         &middot; 💾 <a href="giveglitch/">GIVEGLITCH — o terminal do professor</a>
@@ -117,6 +118,69 @@
     // página que não tem com quem falar.
     if (!/\.github\.io$/.test(location.hostname) && location.protocol !== "file:")
       document.getElementById("locais").hidden = false;
+  </script>
+  <script>
+    // A BARRINHA DE CARREGAMENTO (pedido do CAIO, 12/nov/2026): se a tela do
+    // jogo ficar TODA PRETA por meio segundo, aparece "CARREGANDO" com uma
+    // barra embaixo, até a tela voltar. Fica aqui (e não num módulo) pra valer
+    // também enquanto o jogo ainda está abrindo. A barra enche com os arquivos
+    // que o jogo pediu (fetch) desde que a tela escureceu; sem nenhum pendente,
+    // é uma barrinha correndo.
+    (function () {
+      const tela = document.getElementById("screen");
+      const caixa = document.createElement("div");
+      caixa.id = "carregando";
+      caixa.innerHTML = '<div class="txt">CARREGANDO</div><div class="trilho"><div class="enche"></div></div>';
+      caixa.style.cssText = "position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;" +
+        "justify-content:center;gap:10px;pointer-events:none;z-index:5";
+      const css = document.createElement("style");
+      css.textContent = "#carregando .txt{color:#e8e4ff;font:bold 14px ui-monospace,monospace;letter-spacing:4px}" +
+        "#carregando .trilho{width:46%;height:10px;border:2px solid #e8e4ff;padding:2px;box-sizing:content-box;overflow:hidden;position:relative}" +
+        "#carregando .enche{height:100%;width:0;background:#b455ff;transition:width .15s linear}" +
+        "#carregando.solto .enche{width:30%!important;position:absolute;animation:pge-corre 1s linear infinite}" +
+        "@keyframes pge-corre{from{left:-30%}to{left:100%}}";
+      document.head.appendChild(css);
+      document.getElementById("shell").appendChild(caixa);
+
+      // os arquivos pedidos: quantos estão a caminho e quantos chegaram
+      let aCaminho = 0, chegaram = 0;
+      const fetchVelho = window.fetch.bind(window);
+      window.fetch = function (...a) {
+        aCaminho++;
+        return fetchVelho(...a).finally(() => { aCaminho--; chegaram++; });
+      };
+
+      const amostra = document.createElement("canvas");
+      amostra.width = 32; amostra.height = 24;
+      const g = amostra.getContext("2d", { willReadFrequently: true });
+      let pretoDesde = null, chegaramAntes = 0, mostrando = false, quebrou = false;
+      const preta = () => {
+        if (!tela.width || !tela.height) return true;
+        g.clearRect(0, 0, 32, 24);
+        g.drawImage(tela, 0, 0, 32, 24);
+        const d = g.getImageData(0, 0, 32, 24).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (d[i] > 14 || d[i + 1] > 14 || d[i + 2] > 14)) return false;
+        return true;
+      };
+      setInterval(() => {
+        if (quebrou || document.hidden) return;
+        let p;
+        try { p = preta(); } catch { quebrou = true; caixa.style.display = "none"; return; }   // tela que não se lê: desiste
+        const agora = performance.now();
+        if (!p) { pretoDesde = null; if (mostrando) { mostrando = false; caixa.style.display = "none"; } return; }
+        if (pretoDesde == null) { pretoDesde = agora; chegaramAntes = chegaram; }
+        if (agora - pretoDesde < 500) return;
+        if (!mostrando) {
+          mostrando = true;
+          const r = tela.getBoundingClientRect(), sh = document.getElementById("shell").getBoundingClientRect();
+          Object.assign(caixa.style, { display: "flex", left: (r.left - sh.left) + "px", top: (r.top - sh.top) + "px",
+                                       width: r.width + "px", height: r.height + "px" });
+        }
+        const feitos = chegaram - chegaramAntes, total = feitos + aCaminho;
+        caixa.classList.toggle("solto", aCaminho === 0);
+        if (aCaminho > 0) caixa.querySelector(".enche").style.width = Math.round(100 * feitos / total) + "%";
+      }, 100);
+    })();
   </script>
   <script type="module" src="src/main.js?v=2026-10-11b"></script>
 </body>

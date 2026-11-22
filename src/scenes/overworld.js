@@ -26,17 +26,20 @@ import { desenharCorpoMenu, desenharIcone, desenharRotomfone, LARGURA_FONE, ALTU
 import { CONTATOS, ROTOMFONE_TEXTO, LIGACAO_MISSINGNO } from "../data/rotomfone.js";
 import { ZEROGLE } from "../data/zerogle.js";
 import { SELVAGENS_3D } from "../data/selvagem3d.js";
+import { tagDaIlha, npcsDaIlha, atualizarIlha, desenharIlhaChao, atoresDaIlha, usarRaiz, desenharTorterraMontado } from "../systems/ilhatorterra.js";
+import { ILHA_TORTERRA } from "../data/ilha-torterra.js";
 import { pedirModelo, desenharModelo } from "../core/modelo3d.js";
 import { CACA_FANTASMA } from "../data/cacafantasma.js";
 import { MetasScene } from "./metas.js";
 import { recadoDasMetas } from "../systems/metas.js";
 import { tempoAgora, porTempo, TEMPOS } from "../systems/tempo.js";
 import { roubarPixels, andarRoubo, desenharRouboChao, desenharRouboAr } from "../systems/roubopixels.js";
+import { andarRobo, atacarRobo, atoresDoRobo, desenharRobo, largarRobo, emLutaRobo } from "../systems/robosrocket.js";
 import { ligada as lutaLigada, podeLutar, podeLutarTreinador, comecar as comecarLuta, comecarTreinador, largarLuta, atacar as atacarNaLuta, andarLuta, atoresDaLuta, desenharLuta, emLuta, desenharMovimentoPMD } from "../systems/lutamapa.js";
 import { fundirSelvagem, fundirCom, especieSurpresa, ehBasico } from "../systems/modofusao.js";
 import { arvore3d, CAMADAS_NORMAL, CAMADAS_GRANDE } from "../core/arvore3d.js";
 import { url } from "../core/base.js";
-import { mapArt, mapArtInteira, mapOverlay, adiantarDoMapa, estatuaArt, trainerArt , arvoresDoMapa, loadImage } from "../core/sprites.js";
+import { mapArt, mapArtInteira, mapArtVizinho, mapOverlay, adiantarDoMapa, estatuaArt, trainerArt , arvoresDoMapa, loadImage } from "../core/sprites.js";
 
 // OBJETOS DESENHADOS À MÃO (`sprite: "desenho"` no NPC, `desenho` = o PNG):
 // o arquivo, quando chega (null carregando, false se não existe)
@@ -78,6 +81,7 @@ import { temPokedex, fatorAmuleto } from "../systems/pokedex.js";
 import { objetivoAtual } from "../systems/objetivo.js";
 import { wrapText } from "../core/font.js";
 import { Glitch } from "../systems/glitchfx.js";
+import { npcsDoMes } from "../systems/fusaodomes.js";
 import { randRange } from "../core/rng.js";
 import { rollEncounter, rollDimEncounter, rollFlores } from "../systems/encounters.js";
 import {
@@ -86,6 +90,7 @@ import { scatterDimLoot } from "../systems/loot.js";
 import { chocar as chocarOvo } from "../systems/ovos.js";
 import { habilidadeDoMon } from "../systems/habilidades.js";
 import * as Creche from "../systems/creche.js";
+import { rodarComando } from "../systems/comandos.js";
 import { nascer, andar, emCima, cacando, fugindo, encontroDe, chamar } from "../systems/selvagens.js";
 import { distorcaoDeAgora, distorcaoAqui, ondeEla } from "../systems/distorcoes.js";
 import { ZONA, naZona, entradasDoMapa, entradaEm, abrirZona, garantirZona, vaoDaZona,
@@ -126,7 +131,9 @@ import { abrirBase, baseNaPorta, regiaoDe } from "../systems/bases.js";
 import { doceDoItem, docesDoSeed, seedDosDoces, comerDoce } from "../systems/doces.js";
 import { novoGiro, girar, quemGira, formaDaqui, seedDaForma } from "../systems/bebbidah.js";
 import { salaPraDescer, brilhosDoDia, jaCavado, marcarCavado } from "../systems/subterraneo.js";
-import { seguravel, darItem, tirarItem, descDoItem, devolvido, PEDRA_ASSOMBRADA } from "../systems/segurar.js";
+import { olhoDeFogo, olhosDoDesenho } from "../core/olhoalfa.js";
+import { simboloGenero, corGenero, personalidadeDe, descPersonalidade, INVENTADAS } from "../systems/genero.js";
+import { seguravel, darItem, tirarItem, descDoItem, devolvido, mudancaDaPedra } from "../systems/segurar.js";
 import { juntavel, comPar, previaJunta, oQueGanhou, juntar } from "../systems/juntar.js";
 import { abrirCaixa, falarComMaquina, maquinasNoMapa } from "../systems/pokemaquinas.js";
 import { ehMaquina, golpeDaMaquina, podeAprender } from "../systems/maquinas.js";
@@ -148,12 +155,13 @@ import { eraDoMapa, erasAbertas, celebiApareceu, chaveGuardiao, acabouOTempo }
   from "../systems/eras.js";
 import { ehFusao, fundivel, previsao, partes, temFicha, fichasProntas, variantes, evolucaoDaFusao, fundir, idFusao, garantirEspecie,
          buscarDoMundo, especiePorTexto, montarEspecie, servidorMundo,
-         importarFicha, trocarVariante, inverterFusao, versoesInvertidas } from "../systems/fusao.js";
+         importarFicha, trocarVariante, inverterFusao, versoesInvertidas, fusaoSecreta } from "../systems/fusao.js";
 import { noMapa as provacoesNoMapa, estado as estadoProvacao, montarTotem,
          chaveDoTotem, pagar as pagarProvacao, aPagar as provacaoAPagar,
          falaDaGuardia, ilhaAcordou, espalhar as espalharProvacoes, montarGrupoDoTotem,
          proxima as proximaProvacao } from "../systems/provacoes.js";
 import { BattleScene } from "./battle.js";
+import { LetsGoScene, serveLetsGo } from "./letsgo.js";
 import { EvolutionScene } from "./evolution.js";
 import { FusionScene } from "./fusion.js";
 import { FusaoEditorScene } from "./fusaoeditor.js";
@@ -172,6 +180,7 @@ import { desenharGigante, desenharRegi, TEMPO_REGI, gigantePraPassar, giganteDaU
          tem3D, desenharParado, desenharSolto, altura3D,
          temMontaria3D, desenharMontaria, GIRO_DA_DIRECAO,
          voaSemGolpe, temNado3D, desenharNadando } from "../core/gigante3d.js";
+import { FAR_MAX, farTile, desenharFarlands, textoFarlands, distancia as distFora, zonaEm, embaralharTela, ondularTela } from "../systems/farlands.js";
 import { isoLigado, alternarIso, origem, naTela, noChao, coluna, tilesVisiveis, relevo, chaoEm, vistaIso, espelhar, sombra, comEspessura, fontesDoTeto } from "../core/isometrico.js";
 
 const W = 240, H = 160;
@@ -211,6 +220,32 @@ function desenharEmote(ctx, emote, x, y, t = 1) {
     for (let i = 0; i < linha.length; i++) if (linha[i] === "#") ctx.fillRect(bx + 3 + i, by + 2 + j, 1, 1);
   });
 }
+// A HIPNOSE da EQUIPE ROCKET (src/data/projeto-fusao.js): o povo fundido anda
+// com uma espiral roxa girando em cima da cabeça. 7x7, pixel por pixel; gira
+// virando a grade de 90 em 90 graus
+const ESPIRAL = [
+  "#######",
+  "......#",
+  "#####.#",
+  "#...#.#",
+  "#.###.#",
+  "#.....#",
+  "#######",
+];
+function desenharHipnose(ctx, x, y) {
+  const t = performance.now() / 1000;
+  const giro = Math.floor(t * 8) % 4;
+  const sobe = Math.round(Math.sin(t * 3) * 1);
+  const pega = (i, j) => (giro === 0 ? ESPIRAL[j][i] : giro === 1 ? ESPIRAL[6 - i][j] : giro === 2 ? ESPIRAL[6 - j][6 - i] : ESPIRAL[i][6 - j]);
+  const X = Math.round(x - 3), Y = Math.round(y + sobe);
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.fillRect(X - 1, Y - 1, 9, 9);
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) {
+    if (pega(i, j) !== "#") continue;
+    ctx.fillStyle = (i + j + giro) % 2 ? "#8a30d0" : "#c070f0";
+    ctx.fillRect(X + i, Y + j, 1, 1);
+  }
+}
 const pretas = new WeakMap();           // sprite -> a silhueta preta dele (o bando da HORDA)
 /** a silhueta PRETA de um sprite, feita uma vez só (ver `drawSelvagem`) */
 function silhuetaPreta(img) {
@@ -224,7 +259,7 @@ function silhuetaPreta(img) {
   pretas.set(img, (cv = c.cv));
   return cv;
 }
-const PRETO_MAX = 30;          // até onde dá pra andar no preto de fora do mapa (técnica secreta)
+const PRETO_MAX = 30;          // (antigo) o preto agora vai até FAR_MAX: as FARLANDS, src/systems/farlands.js
 const ESTATUA_BASE = 16;       // no isométrico, a base da estátua tem um bloco de altura
 const GLITCH_BRAG = 60;        // a corrupção de Braglitch depois que o MISSINGNO chega (a do finale de Kanto)
 const ISO_PE = 5;              // no isométrico o pé fica um pouco acima da ponta de baixo do losango
@@ -267,6 +302,13 @@ const ANDAR_TILES = 2;
 // tempos do FireRed, contados em quadros (o loop roda fixo em 60fps):
 // 16 quadros por tile andando, 8 correndo, 6 pra virar no lugar.
 const WALK = 16, RUN = 8, TURN = 6, HOP = 20;
+// TESTE DAS FARLANDS (?farlandsrapido=1): nas farlands você anda a 36
+// quadradinhos por segundo, por cima das paredes delas: atravessa as 4096 em
+// menos de 2 minutos. Só no teste — no jogo de verdade é a pé.
+// quantas vezes o inchaço do SUBMUNDO é maior que o de começo (o CAIO pediu
+// 10x, depois trocou pra 5x, e depois "diminui em 3x": 5/3)
+const INCHA_SUBMUNDO = 5 / 3;
+const FAR_RAPIDO = (() => { try { return new URLSearchParams(location.search).has("farlandsrapido"); } catch { return false; } })();
 // as DISTORÇÕES ESPAÇO-TEMPO (src/systems/distorcoes.js) estão desligadas
 const DISTORCOES_TIRADAS = true;
 // A TROCA DA SALA DA LIGA (segundos): o líder sai, o chão cai, o novo sobe, pisca, acaba
@@ -474,6 +516,8 @@ function desenharRuna(ctx, id, x, y, e, t) {
 
 // o ALFA fora da pokébola (companheiro, montaria): do tamanho do alfa selvagem no mapa
 const ALFA_FORA = 1.35;
+// o ALFA selvagem a mais que isso de você (em tiles) é só os dois OLHOS DE FOGO no mapa
+const ALFA_SO_OLHOS = 4;
 
 export class OverworldScene {
   constructor() {
@@ -567,6 +611,8 @@ export class OverworldScene {
     const p = this.st.player, g = this.geo;
     if (!g || this.st.surfando || this.st.voando || this.st.noPreto || p.map === ZONA || this.map?.interior) return;
     if (this.quemSabe("surfar") || this.quemSabe("voar") || euSei(this.st, "voar")) return;
+    // NO SUBTERRÂNEO a saída é a escada / a PICARETA, que não é porta: lá ninguém está preso
+    if (this.noSubterraneo()) return;
     // NO ESPAÇO (e na BASE ESPACIAL) a saída é o FOGUETE, não porta nem beirada
     // ...e na DIMENSÃO LITERARTE a saída é a TOCA DO COELHO
     if (String(p.map).startsWith("espaco") || p.map === "ceu_nuvens" || this.npcsHere().some((n) => n.foguete || n.voltaBaseEspacial || n.voltaNuvens || n.sprite === "toca")) return;
@@ -719,6 +765,8 @@ export class OverworldScene {
     if (t === DB.TAG.WATER && this.pontesAqui().has(`${x},${y}`)) return DB.TAG.FREE;
     // o que abriu durante o jogo (barreira dos fios, porta do quiz) vira chão
     if (t === DB.TAG.BLOCK && this.tileLiberado(`${x},${y}`)) return DB.TAG.FREE;
+    // A ILHA QUE É UM TORTERRA (src/systems/ilhatorterra.js): o casco é chão no meio do mar
+    { const il = tagDaIlha(this, x, y); if (il != null) return il; }
     // O PÓS-PÓS-GAME (src/systems/pospos.js): KANTO SECOU — onde era mar é lama,
     // e na ROTA 20 a ILHA DA RUÍNA subiu (os pilares seguram, o resto é chão)
     if (this.posPosSeco) {
@@ -1573,10 +1621,14 @@ export class OverworldScene {
     });
   }
 
-  /** NPCs do mapa + o assistente do professor, quando ele está aqui */
-  npcsHere() {
-    const mapa = this.st.player.map;
-    const base = (this.map.npcs || [])
+  /** AS PESSOAS FIXAS de um mapa (as do dado do mapa, com as regras de quem
+   *  está lá agora). É a base de `npcsHere` — e é o que aparece no MAPA DO LADO,
+   *  colado na borda (render): quem fica pra trás quando você passa de mapa
+   *  continua lá, e quem está na frente já aparece antes de você chegar. Os
+   *  extras de agora (rival, caçador, rasgo, portais...) são só do seu mapa. */
+  npcsFixos(mapa) {
+    // o seu mapa vem por `this.map` (a GLITCH ZONE é montada na hora, ali)
+    return ((mapa === this.st.player.map ? this.map : DB.MAPS[mapa])?.npcs || [])
       // chefe e guarda de porta somem depois de perder; o resto continua no mapa
       .filter((n) => !((n.boss || n.sumirDepois) && this.st.npcState[`${mapa}.${n.id}`]?.defeated))
       // `someComFlag`: o NPC sai de cena quando aquilo já aconteceu (o AZUL do
@@ -1589,10 +1641,23 @@ export class OverworldScene {
       // que o dado escreve (o adversário da vez de cada rank)
       .filter((n) => !(n.noite && !horaDoMundo().noite))
       .filter((n) => !n.mostrar || n.mostrar(this.st))
+      // o PROJETO FUSÃO (src/data/projeto-fusao.js): o capanga anda fundido e,
+      // vencido, troca de boneco
+      .map((n) => {
+        if (n.spriteDerrotado) n.sprite = this.st.npcState[`${mapa}.${n.id}`]?.defeated ? n.spriteDerrotado : n.spriteFundido;
+        if (n.hipnose) n.hipnotizado = !this.st.npcState[`${mapa}.${n.id}`]?.defeated;   // a espiral (desenharHipnose)
+        return n;
+      })
       // os MOTOQUEIROS da ILHA TRÊS somem depois de espantados. É por sprite e
       // não por `someComFlag` escrito no mapa porque esses NPCs vêm do decomp:
       // qualquer coisa anotada neles à mão morre na próxima reimportação.
       .filter((n) => !(ehMotoqueiro(n, mapa) && !aindaEstao(this.st)));
+  }
+
+  /** NPCs do mapa + o assistente do professor, quando ele está aqui */
+  npcsHere() {
+    const mapa = this.st.player.map;
+    const base = this.npcsFixos(mapa);
     const extra = [];
     const e = this.st.escort;
     if (e && e.map === this.st.player.map) extra.push(this.escortNpc(e));
@@ -1603,6 +1668,8 @@ export class OverworldScene {
     extra.push(...this.tempestadeNpcs());
     extra.push(...this.estaticosNpcs());
     extra.push(...this.posPosNpcs());
+    extra.push(...npcsDoMes(mapa));             // a FUSÃO DO MÊS no laboratório
+    extra.push(...npcsDaIlha(this));
     extra.push(...this.portalNpcs());
     extra.push(...this.zygardeNpcs());
     const celebi = this.celebiNpc();
@@ -2349,16 +2416,22 @@ export class OverworldScene {
     });
   }
   blocked(x, y) {
+    // o comando /PAREDE (src/systems/comandos.js): só a beirada sem mapa segura
+    if (this.st.comandos?.parede && !this.st.noPreto) return this.tagAt(x, y) < 0;
     // ATRAVESSANDO (a técnica secreta, ver `tentarAtravessar`): a beirada e o
     // preto de fora do mapa não seguram ninguém
     if (this.st.noPreto && this.predioNoPreto(x, y)) return true;
-    if (this.st.noPreto && this.naBeirada(x, y)) return !!this.npcAt(x, y);
+    if (this.st.noPreto && this.naBeirada(x, y)) {
+      // nas FARLANDS tem chão que segura (pilar, parede, o FIM)
+      if (!FAR_RAPIDO && this.geo && distFora(this.geo, x, y) > 0 && farTile(this.st.player.map, this.geo, x, y)?.solido) return true;
+      return !!this.npcAt(x, y);
+    }
     const t = this.tagAt(x, y);
     // o GELO dá pra pisar (escorrega — ver `andarLivre`)
     if (t === DB.TAG.ICE) return !!this.obstaculoEm(x, y) || !!this.npcAt(x, y);
     if (t < 0 || t === DB.TAG.BLOCK || t >= 4) return true;
-    // água só passa surfando; e surfando só dá pra sair pra chão firme
-    if (t === DB.TAG.WATER && !this.st.surfando) return true;
+    // água só passa surfando (ou montado no TORTERRA GIGANTE, src/systems/ilhatorterra.js)
+    if (t === DB.TAG.WATER && !this.st.surfando && !this.st.torterraMontado) return true;
     if (this.obstaculoEm(x, y)) return true;
     return !!this.npcAt(x, y);
   }
@@ -2377,7 +2450,7 @@ export class OverworldScene {
    *  devolve pro chão firme mais perto (sem cair em cima de uma porta). */
   ajeitarNaAgua() {
     const p = this.st.player;
-    if (this.st.voando || this.st.surfando || this.tagAt(p.x, p.y) !== DB.TAG.WATER) return;
+    if (this.st.voando || this.st.surfando || this.st.torterraMontado || this.tagAt(p.x, p.y) !== DB.TAG.WATER) return;
     const mon = this.quemSabe("surfar") || this.st.party.find((m) => m.hp > 0);
     if (mon) return void (this.st.surfando = mon.species);
     for (let r = 1; r <= 16; r++) {                  // do mais perto pro mais longe
@@ -2517,7 +2590,8 @@ export class OverworldScene {
     const g = this.geo;
     if (!g) return false;
     const fora = Math.max(-x, -y, x - (g.w - 1), y - (g.h - 1));
-    if (fora > 0) return fora <= PRETO_MAX;
+    // o preto vai longe: são as FARLANDS (src/systems/farlands.js)
+    if (fora > 0) return fora <= FAR_MAX;
     return Math.min(x, y, g.w - 1 - x, g.h - 1 - y) < 3;
   }
 
@@ -2576,15 +2650,25 @@ export class OverworldScene {
       this.cam.y = Math.round(py + TILE / 2 - H / 2);
       return;
     }
-    // sempre inteira: câmera fracionária faz a tela tremer ao rolar
-    this.cam.x = Math.round(mw <= W ? (mw - W) / 2 : Math.max(0, Math.min(mw - W, px + TILE / 2 - W / 2)));
-    this.cam.y = Math.round(mh <= H ? (mh - H) / 2 : Math.max(0, Math.min(mh - H, py + TILE / 2 - H / 2)));
+    // sempre inteira: câmera fracionária faz a tela tremer ao rolar.
+    // Presa no mapa, MENOS do lado que tem mapa vizinho: dali ela passa da
+    // beirada e mostra o vizinho (src/core/sprites.js, mapArtVizinho)
+    const lados = new Set(this.mapasVizinhos().map((v) => v.dir));
+    const eixo = (alvo, tam, tela, menos, mais) => (!menos && !mais)
+      ? (tam <= tela ? (tam - tela) / 2 : Math.max(0, Math.min(tam - tela, alvo)))
+      : Math.min(mais ? Infinity : tam - tela, Math.max(menos ? -Infinity : 0, alvo));
+    this.cam.x = Math.round(eixo(px + TILE / 2 - W / 2, mw, W, lados.has("left"), lados.has("right")));
+    this.cam.y = Math.round(eixo(py + TILE / 2 - H / 2, mh, H, lados.has("up"), lados.has("down")));
     // um 3D ALTO logo acima de você: a câmera sobe pra ele caber (`panAlvo`)
     if (this.panGigante) this.cam.y = Math.max(0, this.cam.y - Math.round(this.panGigante));
+    // passou pro mapa do lado: a câmera sai de onde estava e escorrega pro lugar novo
+    if (this.camEase) { this.cam.x += Math.round(this.camEase.x); this.cam.y += Math.round(this.camEase.y); }
   }
 
   // -------------------------------------------------------------- update
   update(dt) {
+    this.atualizarFarlands(dt);
+    DB.COMANDOS = this.st.comandos || null;   // o /SHINY é lido no sortearBrilho (src/systems/mon.js)
     // O REENCONTRO do RATICATE com o AZUL: ninguém anda enquanto passa
     if (this.reencontro) return void this.atualizarReencontro(dt);
     // conversa nenhuma na tela: ninguém está falando (um talkTo que abriu loja
@@ -2601,6 +2685,8 @@ export class OverworldScene {
     this.talvezTocarRotomfone(dt);
     // OS SELVAGENS 3D (src/data/selvagem3d.js): o WAILORD nadando solto no mar
     this.atualizarSelvagens3D(dt);
+    // A ILHA QUE É UM TORTERRA (src/systems/ilhatorterra.js)
+    atualizarIlha(this, dt);
     // AS METAS (src/systems/metas.js): cumpriu ou quebrou, o mapa conta
     if (!this.aviso || this.aviso.t <= 0) { const r = recadoDasMetas(this.st); if (r) this.avisar(r); }
     // O SURTO EM MASSA (src/systems/surtos.js): de vez em quando começa um perto de
@@ -2733,6 +2819,11 @@ export class OverworldScene {
       this.rustle.t += dt;
       if (this.rustle.t > 0.36) this.rustle = null;
     }
+    if (this.camEase) {                       // a câmera escorregando depois de passar de mapa
+      const k = Math.exp(-dt * 8);
+      this.camEase.x *= k; this.camEase.y *= k;
+      if (Math.abs(this.camEase.x) < 0.5 && Math.abs(this.camEase.y) < 0.5) this.camEase = null;
+    }
     if (this.fx) {
       this.fx.t += dt;
       if (this.fx.t >= (this.fx.dur || 0.95)) { const cb = this.fx.cb; this.fx = null; cb?.(); }
@@ -2777,18 +2868,23 @@ export class OverworldScene {
     if (Input.consume("a")) return this.interact();
     if (Input.consume("ceu")) return this.olharOCeu();
 
-    // O CHAT: T abre a caixa de digitar (com a sala ligada)
-    if (Input.consomeTecla("KeyT") && Net.ligado()) {
+    // O CHAT: T abre a caixa de digitar. Sem sala ligada ele abre também: os
+    // COMANDOS (o que começa com "/", src/systems/comandos.js) não precisam de sala
+    if (Input.consomeTecla("KeyT")) {
       this.menu = { type: "chat" };
       Texto.comeca("", DB.ONLINE?.maxChat || 40);
       return;
     }
+    // J: o PULO (o comando /JUMP liga)
+    if (this.st.comandos?.jump && Input.consomeTecla("KeyJ")) return void this.pular();
     // V: o ASSOBIO, que chama os bravos e os curiosos
     if (Input.consomeTecla("KeyV")) this.assobiar();
     if (this.assobio && this.assobio.t < 0.75) return;     // assobiando: fica parado
     // K: quem te segue ATACA (a animação de ataque do MYSTERY DUNGEON dele)
     // (no estilo TEMPO REAL é a LUTA NO MAPA: src/systems/lutamapa.js)
-    if (Input.consomeTecla("KeyK") && !(lutaLigada(this) && atacarNaLuta(this))) this.compaAtacar();
+    // (e contra os ROBÔS DA EQUIPE ROCKET: src/systems/robosrocket.js)
+    if (Input.consomeTecla("KeyK") && !atacarRobo(this) && !(lutaLigada(this) && atacarNaLuta(this))) this.compaAtacar();
+    andarRobo(this, dt);
     andarLuta(this, dt);
     this.musicaDoSurf();
     this.andarLivre(dt);
@@ -2817,7 +2913,14 @@ export class OverworldScene {
     // quem ficou na creche cresce a cada passo seu; quem anda com você
     // gosta mais de você — e os bebês evoluem por isso
     const r = Creche.andou(this.st);
+    // o segredo do DOCE RARO: voltas em torno da casa da creche (src/systems/creche.js)
+    const doces = Creche.voltaNaCreche(this.st, p0.map, p0.x, p0.y);
     this.onArrive();
+    if (doces && !this.menu && !this.dlg.active) {
+      Audio2.heal();
+      this.game.autosave?.(true);
+      return void this.dlg.say(DB.STORY.creche.doceRaro.map((l) => l.replace("{N}", doces).replace("{S}", doces > 1 ? "S" : "")));
+    }
     if (r.amigos.length && !this.menu && !this.dlg.active) {
       this.dlg.say(DB.STORY.creche.amigo.replace("{MON}", r.amigos[0].nickname), () => this.rodarEvolucao());
     }
@@ -3142,7 +3245,7 @@ export class OverworldScene {
         if (i !== 0) return void this.dlg.say(`${o.nome}: TUDO BEM, FICA PRA PRÓXIMA!`);
         const j = st.party.indexOf(meu);
         if (j < 0) return;
-        const novo = createMon(esp, meu.level, { shiny: shiniesLiberados(st) && Math.random() < 0.02 });
+        const novo = createMon(esp, meu.level, { semRandom: true, shiny: shiniesLiberados(st) && Math.random() < 0.02 });   // ele disse o nome: vem esse
         novo.ot = o.nome;
         novo.trocado = true;
         st.party[j] = novo;
@@ -3161,8 +3264,8 @@ export class OverworldScene {
    *  depois de 15 segundos; digitando, aparecem todas) e, digitando, a linha
    *  com o que você está escrevendo. T abre; ENTER manda; ESC desiste. */
   drawChat(ctx) {
-    if (!DB.ONLINE?.ativo) return;
     const digitando = this.menu?.type === "chat";
+    if (!DB.ONLINE?.ativo && !digitando && !(Online.historico || []).length) return;
     const agora = performance.now(), VIDA = 15000;
     const msgs = (Online.historico || []).filter((m) => digitando || agora - m.t < VIDA).slice(digitando ? -7 : -4);
     if (!msgs.length && !digitando) return;
@@ -3176,14 +3279,14 @@ export class OverworldScene {
       ctx.fillRect(2, y - 1, linha.length * 6 + 4, 9);
       ctx.globalAlpha = a;
       const ia = m.nome.endsWith("-IA");          // os bonecos da IA (online_robos.py)
-      drawText(ctx, linha, 4, y, m.meu ? "#ffe27a" : ia ? "#7fd3ff" : "#f4f4f4");
+      drawText(ctx, linha, 4, y, m.meu ? "#ffe27a" : ia ? "#7fd3ff" : m.nome === "CMD" ? "#9dff8a" : "#f4f4f4");
     });
     ctx.globalAlpha = 1;
     if (digitando) {
       panel(ctx, 2, H - 26, W - 4, 24);
       const cursor = Math.floor(agora / 400) % 2 ? "_" : " ";
       drawText(ctx, `> ${Texto.buf()}${cursor}`.slice(-37), 8, H - 21, PAL.ink);
-      drawText(ctx, "ENTER MANDA   ESC SAI", 8, H - 12, PAL.ink2);
+      drawText(ctx, "ENTER MANDA  ESC SAI  /AJUDA", 8, H - 12, PAL.ink2);
     }
   }
 
@@ -3719,7 +3822,8 @@ export class OverworldScene {
     // a mesma velocidade do passo de grade: um tile a cada WALK (ou RUN) quadros
     const correndo = Input.held("run") || this.st.montaria;
     // no FUNDO DO MAR a água segura: um pouco mais devagar
-    const v = (TILE * 60) / passo(this.quadrosDoPasso(correndo)) * (this.map?.submerso ? 0.8 : 1)
+    const v = FAR_RAPIDO && this.st.noPreto ? TILE * 36
+      : (TILE * 60) / passo(this.quadrosDoPasso(correndo)) * (this.map?.submerso ? 0.8 : 1)
       * (this.posPosAlagado ? DB.POS_POS?.devagarNaCheia || 0.75 : 1);   // a água rasa de Braglitch segura
     const diag = ax && ay ? Math.SQRT1_2 : 1;
     // quanto anda em cada eixo NESTE quadro (px)
@@ -3866,6 +3970,17 @@ export class OverworldScene {
     if (this.st.noPreto && this.tagAt(p.x, p.y) >= 0 && this.tagAt(p.x, p.y) !== DB.TAG.BLOCK) {
       this.st.noPreto = false;
     }
+    // chegou no FIM das FARLANDS (encostado na parede que não acaba)
+    if (this.st.noPreto && this.geo && distFora(this.geo, p.x, p.y) >= FAR_MAX - 1 && !this.st.flags.farlandsFim) {
+      this.st.flags.farlandsFim = true;
+      this.game.autosave?.(true);
+      this.dlg.say([
+        "...",
+        "DAQUI PRA FRENTE NÃO TEM MAIS NADA. NEM PRETO.",
+        `VOCÊ ANDOU ${FAR_MAX} QUADRADINHOS PRA FORA DO MAPA. NINGUÉM TINHA CHEGADO TÃO LONGE.`,
+        "VOCÊ CHEGOU NO FIM DAS FARLANDS!",
+      ]);
+    }
     if (this.st.voando) return;              // no ar, o chão não te alcança
     if (this.st.capturado?.naBola) {         // na bola, quem chegou foi o dono
       // ...e se ele estava indo pra porta, ele entra (sai) por ela
@@ -3985,6 +4100,8 @@ export class OverworldScene {
       Audio2.tone(1568, 0.05); Audio2.tone(2093, 0.07);
     }
     this.nascerT -= dt;
+    // o comando /SEMSELVAGEM: o mato fica vazio
+    if (st.comandos?.semselvagem) { this.selvagens = []; this.nascerT = 1; }
     // O LUMINOSO DA SEMANA DO SHINY (10 shinies pegos): nasce logo que der
     if (st.flags?.lumiPendente && (this.map?.encounters || []).length) {
       const lumi = nascer(this.selvagens, st.player, (x, y) => {
@@ -4105,6 +4222,7 @@ export class OverworldScene {
   /** Começa a batalha com aquele bicho e tira ele do mapa. Só por ENCOSTO seu:
    *  o bravo que te alcança bate (ver `levarBote`). */
   encontrarSelvagem(b) {
+    if (emLutaRobo(this)) return;
     // no TEMPO REAL a luta é aqui mesmo, no mapa (src/systems/lutamapa.js)
     if (podeLutar(this, b)) return void comecarLuta(this, b);
     this.selvagens = this.selvagens.filter((o) => o !== b);
@@ -4143,6 +4261,7 @@ export class OverworldScene {
    *  cada um tem a sua tabela e o seu lendário. */
   /** o selvagem, e no MODO FUSÃO (src/systems/modofusao.js) ele já vem fundido */
   sortearSelvagem(x, y) {
+    if (emLutaRobo(this) || this.robo?.falando) return null;     // lutando com o ROBÔ: ninguém nasce
     const r = this.sortearSelvagem0(x, y);
     // (na GLITCH DIMENSION também: o parceiro sai das tabelas da fenda)
     const naFenda = this.st.player.map === "glitchdim";
@@ -4182,7 +4301,13 @@ export class OverworldScene {
       const surto = surtoAtivo(st);
       if (surto && surto.mapa === st.player.map && Math.random() < SURTO.daEspecie && !brilho) {
         const lvl = surto.min + Math.floor(Math.random() * (surto.max - surto.min + 1));
-        return { mon: createMon(surto.especie, lvl, sortearBrilho({ sorte: sorte * SURTO.sorteShiny })), surto: true };
+        // com o RANDOMIZADOR (mods/randomizador.js) cada um do surto é sorteado na hora
+        const L = DB.SURTO_ALEATORIO;
+        const especie = L?.length ? L[Math.floor(Math.random() * L.length)] : surto.especie;
+        // (sem a lista, o surto já guardou a espécie sorteada: não sorteia de novo)
+        const mon = createMon(especie, lvl, { ...sortearBrilho({ sorte: sorte * SURTO.sorteShiny }), semRandom: !L?.length });
+        mon.doSurto = true;     // conta pro surto, seja qual bicho for
+        return { mon, surto: true };
       }
       // em Braglitch o glitch vira folclore até o MISSINGNO chegar lá; depois
       // disso o mato de lá é o de Kanto quebrado (src/systems/regionais.js)
@@ -4270,6 +4395,17 @@ export class OverworldScene {
     this.move.compaOk = true;
     const p = this.st.player;
     this.moverCompanheiro(p.x, p.y, this.move.dx, this.move.dy);
+  }
+
+  /** O PULO (comando /JUMP, tecla J): por cima da coisa da frente se do outro
+   *  lado dá pra pisar; senão um tile pra frente; e, sem chão nenhum, no lugar. */
+  pular() {
+    if (this.move || this.st.surfando || this.st.voando || this.menu || this.dlg.active) return;
+    const p = this.st.player, [dx, dy] = DIRS[p.dir] || [0, 1];
+    const pisa = (x, y) => this.tagAt(x, y) >= 0 && !this.blocked(x, y) && !this.warpAt(x, y);
+    const k = this.blocked(p.x + dx, p.y + dy) && pisa(p.x + dx * 2, p.y + dy * 2) ? 2 : pisa(p.x + dx, p.y + dy) ? 1 : 0;
+    Audio2.tone(700, 0.06, "square", 0.6);
+    this.move = { dx: dx * k, dy: dy * k, n: 0, total: passo(HOP), hop: true };
   }
 
   /** Põe o companheiro andando pro tile que o jogador está DEIXANDO (aqui o
@@ -4618,7 +4754,7 @@ export class OverworldScene {
       const parede = t === DB.TAG.BLOCK || t >= 4;
       // (água com PONTE DE VINHA do outro lado dá pra pisar)
       const ponte = (this.st.pontes?.[conn.to] || []).some((k) => k.startsWith(`${nx},${ny},`));
-      const agua = t === DB.TAG.WATER && !ponte && !this.st.surfando && !this.st.voando;
+      const agua = t === DB.TAG.WATER && !ponte && !this.st.surfando && !this.st.voando && !this.st.torterraMontado;
       if (!this.st.voando && !this.st.noPreto && (parede || agua)) {
         if (!this.bumpCd) { Audio2.bump(); this.bumpCd = 0.35; }
         return;
@@ -4626,7 +4762,7 @@ export class OverworldScene {
     }
     this.justWarped = true;
     this.veioDe = OPPOSITE[dir];                     // o caçador entra por aqui
-    this.transition(() => {
+    const atravessa = () => {
       if (dir === "up") { p.y = dest.h - 1; p.x = p.x - conn.offset; }
       else if (dir === "down") { p.y = 0; p.x = p.x - conn.offset; }
       else if (dir === "left") { p.x = dest.w - 1; p.y = p.y - conn.offset; }
@@ -4635,7 +4771,56 @@ export class OverworldScene {
       p.x = Math.max(0, Math.min(dest.w - 1, p.x));
       p.y = Math.max(0, Math.min(dest.h - 1, p.y));
       this.afterTravel();
-    });
+    };
+    // SEM ESCURECER (pedido do CAIO, nov/2026: "melhore a transição entre
+    // mapas"): o vizinho já está desenhado do lado (mapasVizinhos), então é só
+    // continuar andando — o corpo fica onde estava (o `sub` do andar livre
+    // passa pro mapa novo) e a câmera escorrega do lugar antigo pro novo.
+    // Sem o vizinho na tela (isométrico, preto, interior), escurece como antes.
+    const viz = this.mapasVizinhos().find((v) => v.dir === dir && v.id === conn.to);
+    if (!viz || DB.MAPS[conn.to]?.interior) return void this.transition(atravessa);
+    const cam0 = { x: this.cam.x, y: this.cam.y }, fromMap = p.map;
+    const sub0 = this.sub && this.subMapa === p.map ? { ...this.sub } : null;
+    atravessa();
+    const [dx, dy] = DIRS[dir];
+    if (sub0) { this.sub = { x: sub0.x - dx * TILE, y: sub0.y - dy * TILE }; this.subMapa = p.map; }
+    // quem te segue vem junto, no mesmo lugar da tela: o caminho dele (rastro)
+    // e o tile dele passam pras contas do mapa novo, senão ele sumia um instante
+    if (this.rastroMapa === fromMap) {
+      this.rastro = (this.rastro || []).map((r) => ({ x: r.x - viz.ox, y: r.y - viz.oy }));
+      this.rastroMapa = p.map;
+    }
+    if (this.compa) {
+      const tx = viz.ox / TILE, ty = viz.oy / TILE;
+      this.compa = { ...this.compa, x: this.compa.x - tx, y: this.compa.y - ty,
+                     de: { x: this.compa.de.x - tx, y: this.compa.de.y - ty } };
+    }
+    this.camEase = null;
+    this.snapCamera();
+    this.camEase = { x: cam0.x - viz.ox - this.cam.x, y: cam0.y - viz.oy - this.cam.y };
+    this.snapCamera();
+  }
+
+  /** OS MAPAS DO LADO (as conexões da borda) e onde cada um começa, em pixel,
+   *  no mapa de agora: desenhados colados na beirada (render) e o que solta a
+   *  câmera daquele lado (snapCamera). Interior, preto, isométrico e GLITCH
+   *  ZONE não têm. */
+  mapasVizinhos() {
+    const g = this.geo, p = this.st.player;
+    if (!g || this.map?.interior || this.st.noPreto || isoLigado() || naZona(this.st)) return [];
+    if (this._viz?.g === g && this._viz.map === p.map) return this._viz.lista;
+    const lista = [];
+    for (const c of g.connections || []) {
+      const d = c.to && DB.KANTO[c.to];
+      if (!d || !DIRS[c.dir] || DB.MAPS[c.to]?.interior) continue;
+      lista.push({
+        id: c.to, dir: c.dir,
+        ox: c.dir === "left" ? -d.w * TILE : c.dir === "right" ? g.w * TILE : c.offset * TILE,
+        oy: c.dir === "up" ? -d.h * TILE : c.dir === "down" ? g.h * TILE : c.offset * TILE,
+      });
+    }
+    this._viz = { g, map: p.map, lista };
+    return lista;
   }
 
   /** Depois da PRIMEIRA INSÍGNIA (Brock): a Pokédex apita sozinha e o bug se
@@ -4770,6 +4955,7 @@ export class OverworldScene {
     if (!this.map?.submerso) this.st.mergulho = null;
     this.cardumes = null;                      // os do mapa novo são sorteados na hora
     largarLuta(this);                          // a LUTA NO MAPA fica pra trás
+    largarRobo(this);                          // e o ROBÔ da Rocket volta inteiro
     // as PONTES DE VINHA somem quando você sai do mapa (pedido do CAIO)
     // (menos nos mapas que a mesma ponte liga com este: dá pra atravessar de um pro outro)
     if (this.st.pontes) {
@@ -4834,6 +5020,12 @@ export class OverworldScene {
     // a entrada na batalha de raid: o estouro também é susto
     if (enc.raid && DB.CONFIG?.sustos) { Glitch.hit(3); Audio2.glitch(); }
     if (enc.glitch) { Glitch.hit(2); Audio2.glitch(); }
+    // O SELVAGEM COMUM NÃO LUTA: é a CAPTURA DO LET'S GO (src/scenes/letsgo.js).
+    // Lendário, chefe, raid e MISSINGNO. continuam na batalha.
+    if (serveLetsGo(enc)) {
+      const b = { foe: enc.mon, glitch: enc.glitch };
+      return void this.entrarEmBatalha("selvagem", b, () => this.game.scenes.push(new LetsGoScene(), b));
+    }
     const b = { foe: enc.mon, glitch: enc.glitch, raid: enc.raid };
     this.entrarEmBatalha(enc.raid ? "chefe" : "selvagem", b, () => this.game.scenes.push(new BattleScene(), b));
   }
@@ -5093,8 +5285,8 @@ export class OverworldScene {
     // o BOTÃO ESCONDIDO da fonte de CELADON (src/data/fonte-celadon.js)
     const F = DB.FONTE_CELADON;
     if (F && this.st.player.map === F.mapa && f.x === F.botao.x && f.y === F.botao.y) return this.botaoDaFonte();
-    if (t === DB.TAG.WATER && !this.st.surfando && this.quemSabe("energiadanatureza")) return this.pedirPonte(f, !!this.quemSabe("surfar"));
-    if (t === DB.TAG.WATER && !this.st.surfando) return this.pedirSurf(f);
+    if (t === DB.TAG.WATER && !this.st.surfando && !this.st.torterraMontado && this.quemSabe("energiadanatureza")) return this.pedirPonte(f, !!this.quemSabe("surfar"));
+    if (t === DB.TAG.WATER && !this.st.surfando && !this.st.torterraMontado) return this.pedirSurf(f);
     if (t === DB.TAG.GRASS) return this.pedirCorte(f);
   }
 
@@ -5124,7 +5316,10 @@ export class OverworldScene {
 
   talkTo(npc) {
     if (npc.ppBriga) return this.brigaDosLendarios();
-    if (npc.portal) return this.abrirPortal();
+    // SÓ o da praia de SÃO LUCARIO é o PARADOXO: o portal de saída da fenda
+    // (`id: "portal"`) também tem `portal: true`, e caía aqui — você ficava
+    // preso na GLITCH DIMENSION com a tela das runas (o CAIO, 13/nov/2026)
+    if (npc.portal && npc.id === "portal_paradoxo") return this.abrirPortal();
     if (npc.portalVolta) return this.voltarDoPortal();
     if (npc.magikarpSeco) return void this.dlg.say(DB.POS_POS.magikarpSeco);
     const key = `${this.st.player.map}.${npc.id}`;
@@ -6145,6 +6340,11 @@ export class OverworldScene {
   /** Pedra de evolução, UP-GRADE, DUBIOUS DISC: só funciona no Pokémon certo. */
   useEvoItem(item, mon) {
     this.menu = null;
+    // AS 3 PEDRAS JUNTAS no EEVEE (src/data/eeveelucoes.js) — É SEGREDO: só no
+    // SUBTERRÂNEO, e só com as três na mochila. O jogo não avisa nem pergunta.
+    const tres = DB.TRES_PEDRAS_EEVEE || {};
+    if (mon.species === "eevee" && tres[item] && this.st.player.map === DB.SUBTERRANEO?.MAPA
+      && Object.keys(tres).every((p) => this.st.items[p] > 0)) return this.tresPedrasEevee(item, mon);
     const estranho = !!DB.ITEM_LORE?.[item];       // item que veio da fenda
     // O LUGAR decide: a mesma pedra no mesmo bicho dá coisa diferente em Kanto e
     // fora dela (o PIKACHU nas SEVII vira RAICHU-ALOLA).
@@ -6157,6 +6357,25 @@ export class OverworldScene {
     if (estranho) { Glitch.hit(2); Audio2.glitch(); }
     // pela pedra não se para (como nos oficiais): ela já foi gasta
     this.game.scenes.push(new EvolutionScene(), { mon, to, estranho, semParar: true });
+  }
+
+  /** AS 3 PEDRAS JUNTAS: o EEVEE vira a FUSÃO TRIPLA de VAPOREON + JOLTEON +
+   *  FLAREON (a pedra escolhida é a cabeça). Ele é guardado 3 vezes lá dentro
+   *  como EEVEE, e a evolução (evolveTo, src/systems/mon.js) faz cada parte
+   *  virar a sua — separar na máquina devolve os três evoluídos. */
+  tresPedrasEevee(item, mon) {
+    const tres = DB.TRES_PEDRAS_EEVEE;
+    const ordem = [item, ...Object.keys(tres).filter((p) => p !== item)];
+    const [cab, cor, per] = ordem.map((p) => tres[p]);
+    const sp = montarEspecie(cab, cor, "", per);
+    if (!sp) { Audio2.cancel(); return void this.dlg.say(`NÃO ACONTECEU NADA COM ${mon.nickname}.`); }
+    DB.SPECIES[sp.id] = sp;
+    for (const p of ordem) this.spend(p, 1);
+    const copia = () => { const m = JSON.parse(JSON.stringify(mon)); delete m.fusao; delete m.item; return m; };
+    mon.fusao = { cabeca: copia(), corpo: copia(), pernas: copia() };
+    this.game.autosave?.(true);
+    this.dlg.say(["AS 3 PEDRAS COMEÇARAM A BRILHAR JUNTAS!", `...${mon.nickname} ESTÁ REAGINDO ÀS TRÊS DE UMA VEZ!`], () =>
+      this.game.scenes.push(new EvolutionScene(), { mon, to: sp.id, semParar: true }));
   }
 
   /** OS DOCES (src/data/doces.js): o MILCERY evolui na hora pra ALCREMIE com
@@ -6799,7 +7018,7 @@ export class OverworldScene {
     g.fase = "luta";
     g.mon = createMon(g.id, GIGANTES[g.id].nivel);
     this.olhando = null;
-    this.startBattle({ mon: g.mon });
+    this.startBattle({ mon: g.mon, chefe: true });
   }
 
   /** De volta da luta: pego, ele não passa mais (e te segue, se for o primeiro
@@ -6852,6 +7071,13 @@ export class OverworldScene {
    *  caverna, o mundo escurece — mas com um buraco de luz em volta de cada
    *  pessoa que está no mapa. Vai por cima do mundo e por baixo da interface. */
   drawEscuro(ctx, cx, cy) {
+    // TERRA SEM LUZ (FARLANDS): breu, e só a sua lanterna — drenada
+    if (this.farZona === "escuro") {
+      const { px, py } = this.playerPixel(true);
+      const luz = [{ x: px - cx + TILE / 2, y: py - cy + TILE / 2, raio: this.farLuz ?? RAIO.borda }];
+      ctx.drawImage(camadaDeLuz(W, H, 0.985, "#000", luz), 0, 0);
+      return;
+    }
     const escuro = escuridaoDoLugar(this.map);
     if (escuro <= 0.002) return;
     const cor = ehCaverna(this.map) ? "#070912" : veu().cor;
@@ -7959,6 +8185,16 @@ export class OverworldScene {
       if (!n.sprite?.startsWith("mon:")) continue;
       const [esp, cor] = n.sprite.slice(4).split(":");
       if (!cor && tem3D(esp)) pan = Math.max(pan, precisa(esp, n.x, n.y));
+    }
+    // OS ROBÔS DA ROCKET (src/systems/robosrocket.js): a cabeça do robô cabe
+    // embaixo das barras de vida, sem você sair por baixo da tela
+    if (this.robo && !this.robo.fim) {
+      const barras = this.robo.ativo ? 6 + this.robo.chefes.length * 14 : 4;
+      for (const b of this.robo.chefes) {
+        if (b.morre || Math.abs(p.x - b.x) > 8) continue;
+        const cabeca = H / 2 + 7 - (p.y - b.y) * TILE - b.c.altura;
+        pan = Math.max(pan, Math.min(H / 2 - 22, barras - cabeca));
+      }
     }
     return Math.min(72, pan);
   }
@@ -9979,11 +10215,21 @@ export class OverworldScene {
   acoesDaEquipe(i) {
     const mon = this.st.party[i];
     const T = DB.SEGURAR_TEXTO;
-    this.dlg.ask(`O QUE FAZER COM ${mon.nickname}?`, ["TRUNFO", T.opcao, "SOLTAR", "NADA"], (k) => {
-      if (k === 0) return this.escolherTrunfo(mon);
-      if (k === 1) return this.itemDaEquipe(mon);
-      if (k === 2) return this.pedirSoltar(this.st.party, i);
+    this.dlg.ask(`O QUE FAZER COM ${mon.nickname}?`, ["FICHA", "TRUNFO", T.opcao, "SOLTAR", "NADA"], (k) => {
+      if (k === 0) return this.fichaDoMon(mon);
+      if (k === 1) return this.escolherTrunfo(mon);
+      if (k === 2) return this.itemDaEquipe(mon);
+      if (k === 3) return this.pedirSoltar(this.st.party, i);
     });
+  }
+
+  /** A FICHA: o GÊNERO e a PERSONALIDADE dele (src/systems/genero.js) */
+  fichaDoMon(mon) {
+    const g = mon.genero === "M" ? "MACHO ♂" : mon.genero === "F" ? "FÊMEA ♀" : "SEM GÊNERO";
+    const p = personalidadeDe(mon);
+    const falas = [`${mon.nickname}: ${g}.`];
+    if (p) falas.push(`PERSONALIDADE: ${p.nome}${INVENTADAS.includes(p) ? " (RARA!)" : ""}. ${descPersonalidade(p)}`);
+    this.dlg.say(falas);
   }
 
   /** O ITEM SEGURADO (src/data/segurar.js): mostra e deixa tirar */
@@ -9994,10 +10240,11 @@ export class OverworldScene {
     const fala = T.segura.replace("{MON}", mon.nickname).replace("{ITEM}", mon.item.toUpperCase());
     this.dlg.say(desc ? [fala, desc] : fala, () => this.dlg.ask(fala, T.tirarOpcoes, (k) => {
       if (k !== 0) return;
+      const mudou = mudancaDaPedra(mon, mon.item);    // a pedra que muda na mão dele
       const it = tirarItem(this.st, mon);
       this.game.autosave?.(true);
       const fala = T.tirou.replace("{ITEM}", it.toUpperCase());
-      this.dlg.say(it === PEDRA_ASSOMBRADA ? [fala, T.assombrou] : fala);
+      this.dlg.say(mudou ? [fala, T[mudou.fala]] : fala);
     }));
   }
 
@@ -10015,9 +10262,9 @@ export class OverworldScene {
     const regra = (DB.EVOLUTIONS?.[mon.species] || []).find((r) => r.segurando && DB.SPECIES[r.to]
       && (r.item === item || r.item === devolvido(mon, item)));
     if (regra) {
-      const assombrou = regra.item !== item;
+      const mudou = regra.item !== item && mudancaDaPedra(mon, item);
       return void this.dlg.say([f(velho ? T.trocou : T.deu),
-        ...(assombrou ? [`NA MÃO DE ${mon.nickname}, A ${item.toUpperCase()} FICOU ASSOMBRADA!`] : []),
+        ...(mudou ? [`NA MÃO DE ${mon.nickname}, A ${item.toUpperCase()} FICOU ${mudou.como}!`] : []),
         `...${mon.nickname} ESTÁ REAGINDO À PEDRA!`], () => {
         delete mon.item;                            // a pedra é gasta na evolução
         this.game.autosave?.(true);
@@ -10620,7 +10867,195 @@ export class OverworldScene {
   /** quantos quadros um tile leva: andando, correndo, ou de BICICLETA (2x
    *  andando; correndo de bicicleta, mais ainda). Dentro de casa ou na água
    *  ninguém pedala (e a bicicleta fica guardada até sair) */
+  // ------------------------------------------------------ AS FARLANDS
+  // (src/systems/farlands.js) Aqui ficam os efeitos no JOGADOR, que mudam
+  // quando ele passa de uma terra pra outra.
+
+  /** A cada quadro: em que terra você está, e o que isso faz com você */
+  atualizarFarlands(dt) {
+    const p = this.st.player;
+    const z = this.st.noPreto && this.geo ? zonaEm(this.geo, p.x, p.y)?.id || null : null;
+    const antes = this.farZona || null;
+    if (z !== antes) {
+      this.farZona = z;
+      // ENTROU na TERRA SEM LUZ: a lanterna é drenada na hora
+      if (z === "escuro") { this.farLuz = RAIO.borda; this.farDrena = 0; Audio2.tone(180, 0.4, "sine", 0.5); }
+      // ENTROU nos PASTOS PESADOS: os ossos viram de ferro
+      if (z === "ferro") {
+        Audio2.tone(220, 0.08, "square", 0.6); Audio2.tone(330, 0.12, "square", 0.6);
+        if (!this.st.flags.farFerro) { this.st.flags.farFerro = true; this.dlg.say(["CLANG!", "TUDO AQUI VIROU DE FERRO... ATÉ OS SEUS OSSOS!", "VOCÊ ESTÁ MAIS PESADO, MAS ANDA MAIS RÁPIDO!"]); }
+      }
+      if (z === "quente") { this.farDerrete = 0; Audio2.noise(0.4, 0.4); }
+      // SAIU do deserto de 9999 GRAUS: o fogo apaga e você desderrete
+      // (o INCHAÇO 10.000x que tinha aqui foi tirado a pedido do CAIO)
+      if (antes === "quente") this.farDerrete = 0;
+      if (z === "submundo" && !this.st.flags.farSubmundo) {
+        this.st.flags.farSubmundo = true;
+        this.dlg.say(["O CHÃO ESTÁ ERRADO. VOCÊ ESTÁ ERRADO.", "BEM-VINDO AO SUBMUNDO GLITCH."]);
+      }
+    }
+    // a luz indo embora: em 1 segundo cai pra um terço
+    if (this.farZona === "escuro" && (this.farDrena ?? 1) < 1) {
+      this.farDrena = Math.min(1, (this.farDrena || 0) + dt);
+      this.farLuz = RAIO.borda * (1 - 0.68 * this.farDrena);
+    }
+    if (this.farZona === "quente") this.farDerrete = Math.min(1, (this.farDerrete || 0) + dt / 5);
+  }
+
+  /** Como o boneco está agora: { sx, sy, filtro, fogo } ou null (normal) */
+  efeitoNoJogador() {
+    if (!this.farZona || this.farZona === "fim" || !this.geo) return null;
+    // VOCÊ INCHA EM QUALQUER LUGAR DAS FARLANDS (o CAIO), e quanto mais longe,
+    // mais: quase nada na BEIRA, crescendo até +250% encostado no FIM (o mesmo
+    // do fim do SUBMUNDO, depois de "10x", "5x" e "diminui em 3x"). Era a
+    // PRESSÃO que dizia quanto; a pressão foi tirada e a conta é a mesma.
+    const p = this.st.player;
+    const fr = Math.min(1, distFora(this.geo, p.x, p.y) / (FAR_MAX - 1));
+    const fx = { balao: 1.5 * INCHA_SUBMUNDO * Math.pow(fr, 1.5) };
+    // e cada terra ainda faz a sua coisa por cima
+    if (this.farZona === "ferro") fx.filtro = "grayscale(1) contrast(1.4) brightness(1.2)";
+    if (this.farZona === "quente") {
+      // derretendo: baixa e alarga, e treme — e pegando fogo
+      const d = this.farDerrete || 0;
+      const tremor = 1 + Math.sin(performance.now() / 70) * 0.04 * d;
+      fx.derrete = { sx: (1 + 0.45 * d) * tremor, sy: 1 - 0.55 * d };
+      fx.filtro = "sepia(0.6) saturate(2) brightness(1.1)";
+      fx.fogo = true;
+    }
+    return fx;
+  }
+
+  /** A VITRINE: a pixel art de um Pokémon grande no meio da tela, num
+   *  quadro, enquanto ele "fala" (a FUSÃO DO MÊS, src/systems/fusaodomes.js) */
+  desenharVitrine(ctx) {
+    const v = this.vitrine;
+    const img = Assets.mon(v.id, 7);
+    const T = 96, X = Math.round(W / 2 - T / 2) , Y = 6;
+    ctx.fillStyle = "#101418";
+    ctx.fillRect(X - 4, Y - 4, T + 8, T + 18);
+    ctx.fillStyle = "#f4f1e8";
+    ctx.fillRect(X - 2, Y - 2, T + 4, T + 4);
+    ctx.strokeStyle = "#d8a23a"; ctx.lineWidth = 1;
+    ctx.strokeRect(X - 3.5, Y - 3.5, T + 7, T + 16);
+    if (img) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, X, Y, T, T);
+      ctx.restore();
+    } else drawText(ctx, "...", X + T / 2 - 6, Y + T / 2 - 4, "#333");
+    const nome = String(v.nome || "").slice(0, 16);
+    drawText(ctx, nome, Math.round(W / 2 - nome.length * 2.5), Y + T + 3, "#f4d35e");
+  }
+
+  /** O boneco INCHADO (SUBMUNDO GLITCH). O boneco de sempre é desenhado
+   *  numa folha e passado pra outra linha por linha — cada linha do CORPO mais
+   *  larga quanto mais perto da barriga (A CABEÇA NÃO ESTUFA, o CAIO). Por
+   *  cima vai o brilho de balão; andando, a barriga sacode, e parando ainda
+   *  treme um pouco até sossegar. */
+  drawPlayerInchado(ctx, x, y, fx) {
+    const quanto = fx.balao;
+    const L = 64, A = 64, PE_X = 32, PE_Y = 52;          // o pé fica em (32, 52) na folha
+    // a folha do resultado: do tamanho do mais gordo (com a balançada e a respiração)
+    const kMax = quanto * 1.2;
+    const RL = Math.ceil(L * (1 + kMax)) + 8, RA = Math.ceil(A * (1 + kMax / 3)) + 16;
+    const RPE_X = Math.round(RL / 2), RPE_Y = RA - 8;
+    if (!this._folhaInchado) {
+      const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+      this._folhaInchado = { cv: mk(L, A), res: mk(RL, RA) };
+    }
+    const { cv } = this._folhaInchado;
+    let { res } = this._folhaInchado;
+    if (res.width < RL || res.height < RA) {
+      res = this._folhaInchado.res = document.createElement("canvas");
+      res.width = RL; res.height = RA;
+    }
+    const g = cv.getContext("2d"), r2 = res.getContext("2d");
+    g.clearRect(0, 0, L, A);
+    this._desenhandoFar = true;
+    g.save();
+    if (fx.filtro) g.filter = fx.filtro;                // de FERRO, ou torrando no deserto
+    try { this.drawPlayer(g, PE_X - TILE / 2, PE_Y - TILE); } finally { g.restore(); this._desenhandoFar = false; }
+    this._telaJogador = { x, y };
+    // até onde vai o boneco na folha (de cima até o pé)
+    const dados = g.getImageData(0, 0, L, A).data;
+    let topo = PE_Y;
+    for (let r = 0; r < PE_Y; r++) {
+      let tem = false;
+      for (let c = 0; c < L && !tem; c++) tem = dados[(r * L + c) * 4 + 3] > 0;
+      if (tem) { topo = r; break; }
+    }
+    const alto = Math.max(1, PE_Y - topo);
+    const agora = performance.now() / 1000;
+    // A BALANÇADA: andando, sacode a cada passo; parou, a sacudida vai morrendo
+    const andando = !!this.move || (this.andandoLivre && !this.menu && !this.dlg.active);
+    this._sacode = andando ? 1 : Math.max(0, (this._sacode || 0) - 1 / 60 / 0.8);
+    const fase = ((this.passoLivre || 0) / TILE) * Math.PI;           // um balanço por passo
+    const sacode = Math.sin(andando ? fase * 2 : agora * 14) * 0.07 * this._sacode;
+    // respira: enche e esvazia um pouquinho
+    const k = quanto * (1 + 0.06 * Math.sin(agora * 2.6)) * (1 + sacode);
+    const CORTE = 0.55;       // a cabeça é a metade de cima
+    const PES = 0.88;         // daqui pra baixo são as pernas: aparecem embaixo da bola
+    const sy = 1 + k / 3 - sacode * 0.5;                // sacudindo, achata quando alarga
+    r2.clearRect(0, 0, res.width, res.height);
+    r2.imageSmoothingEnabled = false;
+    let fundo = RPE_Y, meio = null;
+    for (let r = PE_Y - 1; r >= topo; r--) {
+      const u = (r - topo + 0.5) / alto;                 // 0 = topo da cabeça, 1 = pé
+      const corpo = u > CORTE && u < PES;
+      const v = corpo ? (u - CORTE) / (PES - CORTE) : 0; // 0 = pescoço, 1 = cintura
+      // mais cheio que um seno: bola, e não losango
+      const larg = corpo ? 1 + k * Math.pow(Math.sin(Math.PI * v), 0.55) : 1;
+      const h = corpo ? sy : 1;
+      const dy = Math.round(fundo - h), alturaLinha = Math.max(1, Math.round(fundo) - dy);
+      r2.drawImage(cv, 0, r, L, 1, Math.round(RPE_X - PE_X * larg), dy, Math.round(L * larg), alturaLinha);
+      if (corpo && (!meio || larg > meio.larg)) meio = { larg, y: dy };
+      fundo -= h;
+    }
+    // O BRILHO DE BALÃO: no alto da barriga, do lado esquerdo — só onde tem boneco
+    if (meio && k > 0.2) {
+      // o brilho cresce junto com a barriga (em blocos: continua pixel art)
+      const e = Math.max(1, Math.round(meio.larg / 2.2));
+      const bx = Math.round(RPE_X - 5 * meio.larg), by = meio.y - Math.round(4 * sy);
+      const px = (a, b, w, h) => r2.fillRect(bx + a * e, by + b * e, w * e, h * e);
+      r2.save();
+      r2.globalCompositeOperation = "source-atop";
+      r2.fillStyle = "rgba(255,255,255,0.55)";
+      px(0, 0, 3, 2); px(1, -1, 2, 1); px(-1, 2, 2, 1);
+      r2.fillStyle = "rgba(255,255,255,0.3)";
+      px(3, 1, 2, 1); px(0, 3, 1, 2);
+      r2.restore();
+    }
+    const peX = Math.round(x) + TILE / 2, peY = Math.round(y) + TILE;
+    // DERRETENDO (9999 GRAUS): o inchado inteiro baixa e alarga, preso pelo pé
+    const dsx = fx.derrete?.sx ?? 1, dsy = fx.derrete?.sy ?? 1;
+    const w = Math.round(RL * dsx), h = Math.round(RA * dsy);
+    ctx.drawImage(res, 0, 0, RL, RA, Math.round(peX - RPE_X * dsx), Math.round(peY - RPE_Y * dsy), w, h);
+    // o FOGO em cima da cabeça (onde ela ficou depois de inchar e derreter)
+    if (fx.fogo) this.desenharFogo(ctx, peX, Math.round(peY - (RPE_Y - fundo) * dsy));
+  }
+
+  /** As chamas em cima de quem está pegando fogo (pé em x, cabeça em y) */
+  desenharFogo(ctx, x, y) {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < 9; i++) {
+      const fase = (t * 2.2 + i * 0.37) % 1;
+      const fx = x - 7 + ((i * 5) % 15) + Math.sin(t * 9 + i) * 1.5;
+      const fy = y + 10 - fase * 18;
+      const tam = 4 * (1 - fase) + 1;
+      ctx.fillStyle = fase < 0.35 ? "#fff3a0" : fase < 0.7 ? "#ff9a1f" : "#e0321c";
+      ctx.globalAlpha = 1 - fase * 0.6;
+      ctx.fillRect(Math.round(fx - tam / 2), Math.round(fy - tam / 2), Math.ceil(tam), Math.ceil(tam));
+    }
+    ctx.globalAlpha = 1;
+  }
+
   quadrosDoPasso(correndo) {
+    // PASTOS PESADOS (FARLANDS): os ossos viraram de ferro — o passo leva metade
+    if (this.farZona === "ferro") return Math.max(2, Math.floor(this.quadrosDoPassoNormal(correndo) / 2));
+    return this.quadrosDoPassoNormal(correndo);
+  }
+
+  quadrosDoPassoNormal(correndo) {
     if (this.st.bicicleta && !this.map?.interior && !this.st.surfando && !this.st.voando) return correndo ? 5 : RUN;
     return correndo ? RUN : WALK;
   }
@@ -10933,7 +11368,7 @@ export class OverworldScene {
     const st = this.st;
     const i = st.party.indexOf(meu);
     if (i < 0) return;
-    const novo = createMon(t.da.especie, meu.level, { nickname: t.da.apelido, shiny: !!t.da.shiny });
+    const novo = createMon(t.da.especie, meu.level, { semRandom: true, nickname: t.da.apelido, shiny: !!t.da.shiny });   // (o RANDOMIZADOR sorteia na tabela, pra fala bater)
     novo.ot = t.dono;                      // o treinador original é quem trocou
     novo.trocado = true;
     st.party[i] = novo;                    // entra no mesmo lugar da equipe
@@ -11268,6 +11703,8 @@ export class OverworldScene {
         }
         // o KIT DE BASE SECRETA: abre a base no bloco da frente
         if (item === DB.KIT_BASE && owned > 0) { this.menu = null; return void this.usarKitBase(); }
+        // a RAIZ DO TORTERRA: sobe e desce do TORTERRA GIGANTE (src/systems/ilhatorterra.js)
+        if (item === ILHA_TORTERRA.item && owned > 0) return void usarRaiz(this);
         // o ESTOJO DE POKÉBLOCOS só abre na batalha (é pros selvagens)
         if (item === DB.POKEBLOCOS?.ESTOJO) { Audio2.cancel(); return void this.dlg.say(DB.POKEBLOCOS.POKEBLOCO_TEXTO.soNaBatalha); }
         // a CUIA TÉRMICA, o CATÁLOGO ROTOM, o CUBO ZYGARDE e os COGUMELOS do
@@ -11361,7 +11798,19 @@ export class OverworldScene {
       if (!Texto.estado()) return;
       const escrito = Texto.termina();
       this.menu = null;
-      if (escrito && escrito.trim()) { Online.falar(escrito); Audio2.select(); }
+      const t = (escrito || "").trim();
+      if (!t) return;
+      // "/ALGUMA COISA" é COMANDO (src/systems/comandos.js): roda aqui e responde
+      // só pra você, no chat — não vai pra sala
+      if (t.startsWith("/")) {
+        for (const linha of rodarComando(this.st, t)) Online._guardaNoChat("CMD", linha, false);
+        if (this.st.comandos?.semselvagem) this.selvagens = [];
+        Audio2.select();
+        this.game.autosave?.(true);
+        return;
+      }
+      if (Net.ligado()) { Online.falar(t); Audio2.select(); }
+      else Online._guardaNoChat("CMD", "SEM SALA: SÓ COMANDOS. /AJUDA", false);
       return;
     }
     if (m.type === "fusaoVersao") {
@@ -11421,6 +11870,22 @@ export class OverworldScene {
         if (Input.consume("select") && vs.length > 1) {
           m.variante = (m.variante + 1) % vs.length;
           Audio2.select();
+        }
+        // O CÓDIGO SECRETO: letras digitadas com o corpo selecionado
+        // (BLASTOISE+VENUSAUR + T-O-R-T-E-R-R-A = TORTERRA; src/data/fusoes.js)
+        if (alvo && m.modo !== "tripla" && m.modo !== "oficina") {
+          for (const L of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+            if (Input.tecla("Key" + L)) m.digitado = ((m.digitado || "") + L).slice(-16);
+          }
+          const sec = m.digitado && fusaoSecreta(m.cabeca.species, alvo.species, m.digitado);
+          if (sec) {
+            m.digitado = "";
+            Audio2.heal();
+            Glitch.hit(0.8);
+            if (m.modo === "concurso") this.entrarNoPalco(m.cabeca.species, alvo.species, sec);
+            else this.confirmaFusao(m.cabeca, alvo, sec);
+            return;
+          }
         }
       }
       if (Input.consume("a")) {
@@ -11797,6 +12262,13 @@ export class OverworldScene {
     const chao = (f) => iso ? noChao(ctx, iso, () => f(0, 0)) : f(cx, cy);
 
     chao((cx, cy) => {
+      // OS MAPAS DO LADO, colados na borda (a rota já aparece da cidade, como no FireRed)
+      for (const v of this.mapasVizinhos()) {
+        const a = mapArtVizinho(v.id);
+        if (a) ctx.drawImage(a, v.ox - cx, v.oy - cy);
+      }
+      // AS FARLANDS: as terras bugadas no preto em volta do mapa
+      if (this.st.noPreto && this.geo && !iso) desenharFarlands(ctx, this.st.player.map, this.geo, cx, cy, W, H);
       if (art) ctx.drawImage(art, -cx, -cy);
       else drawText(ctx, "CARREGANDO MAPA...", 60, 76, "#f4f4f4");
       if (this.map?.ligaTech) this.desenharSalaDaLiga(ctx, cx, cy);
@@ -11824,6 +12296,7 @@ export class OverworldScene {
         }
       }
       this.desenharPosPosChao(ctx, cx, cy);
+      desenharIlhaChao(this, ctx, cx, cy);      // o TORTERRA de mil anos (o casco é a ilha) e as raízes
       this.desenharPontes(ctx, cx, cy);
       desenharRouboChao(this, ctx, cx, cy);      // os buracos do tornado e os MACHOKES arrumando
       // OS VÃOS: as entradas das GLITCH ZONES em Kanto, e a saída dentro de uma.
@@ -11842,7 +12315,20 @@ export class OverworldScene {
       if (n.invisivel || this.st.npcState[`${this.st.player.map}.${n.id}`]?.hidden) continue;
       const t = (n.tamanho || 1) - 1;
       actors.push({ x: (n.fx ?? n.x) + t, y: n.y + t, ax: n.fx ?? n.x, ay: n.fy ?? n.y, dir: n.dir || "down",
-                    draw: (c = ctx) => this.drawNpc(c, n, cx, cy) });
+                    draw: (c = ctx) => { this.drawNpc(c, n, cx, cy); if (n.hipnotizado) desenharHipnose(c, n.x * TILE - cx + 8, n.y * TILE - cy - 15); } });
+    }
+    // AS PESSOAS DO MAPA DO LADO (npcsFixos): em pé lá, colado na borda — quem
+    // você deixou pra trás não some, e quem está na frente aparece antes
+    for (const v of this.mapasVizinhos()) {
+      const dx = v.ox / TILE, dy = v.oy / TILE;
+      for (const n of this.npcsFixos(v.id)) {
+        if (n.invisivel || this.st.npcState[`${v.id}.${n.id}`]?.hidden) continue;
+        const X = (n.fx ?? n.x) * TILE + v.ox, Y = (n.fy ?? n.y) * TILE + v.oy;
+        if (X > cx + W + 48 || X < cx - 64 || Y > cy + H + 48 || Y < cy - 64) continue;
+        const t = (n.tamanho || 1) - 1;
+        actors.push({ x: (n.fx ?? n.x) + t + dx, y: n.y + t + dy, ax: (n.fx ?? n.x) + dx, ay: (n.fy ?? n.y) + dy, dir: n.dir || "down",
+                      draw: (c = ctx) => this.drawNpc(c, n, cx - v.ox, cy - v.oy) });
+      }
     }
     // O SELVAGEM 3D nadando (src/data/selvagem3d.js, src/core/modelo3d.js)
     { const s = this.solto3d, S = s && SELVAGENS_3D.find((x) => x.id === s.id);
@@ -11863,6 +12349,8 @@ export class OverworldScene {
       actors.push({ x: b.x, y: b.y, dir: this.rumoDoSelvagem(b), draw: (c = ctx) => this.drawSelvagem(c, b, cx, cy) });
     }
     atoresDaLuta(this, actors, ctx, cx, cy);      // quem está na LUTA NO MAPA
+    atoresDoRobo(this, actors, ctx, cx, cy);      // os ROBÔS DA EQUIPE ROCKET
+    atoresDaIlha(this, actors, ctx, cx, cy);      // a RAIZ brilhante no casco do TORTERRA (depois de vencer)
     const segue = this.quemSegue();
     // onde o companheiro (ou o dono) está DESENHADO: no meio do passo, como você
     const kc = this.move ? this.move.n / this.move.total : (this.compaK ?? 1);
@@ -11908,22 +12396,27 @@ export class OverworldScene {
     // AS ÁRVORES 3D DE BRAGLITCH (src/core/arvore3d.js): uma por uma, na fila de
     // quem está em pé — pelo pé delas, então quem passa atrás fica escondido pela
     // copa e quem passa na frente fica por cima. Inclinam pra fora do meio da tela.
-    const arvores3d = !iso && (this.geo?._arvoresFR || arvoresDoMapa(this.st.player.map));   // (e as de KANTO, src/core/arvoreskanto.js)
+    // (e as de KANTO, src/core/arvoreskanto.js) — as do MAPA DO LADO também, no
+    // lugar delas: assim a mata da borda é a mesma dos dois lados da passagem
+    const fontesArvore = iso ? [] : [
+      { lista: this.geo?._arvoresFR || arvoresDoMapa(this.st.player.map), ox: 0, oy: 0, brag: !!this.geo?.braglitch },
+      ...this.mapasVizinhos().map((v) => ({ lista: DB.KANTO[v.id]?._arvoresFR || arvoresDoMapa(v.id), ox: v.ox, oy: v.oy, brag: !!DB.KANTO[v.id]?.braglitch })),
+    ].filter((f) => f.lista);
     this._copasNaTela = [];
-    if (arvores3d) {
+    for (const { lista: arvores3d, ox: fx, oy: fy, brag } of fontesArvore) {
       const mx = cx + W / 2, my = cy + H / 2;
       for (const a of arvores3d) {
-        const X = a.x * TILE, base = (a.y + a.alt) * TILE;
+        const X = a.x * TILE + fx, base = (a.y + a.alt) * TILE + fy;
         if (X > cx + W + 40 || X + a.larg * TILE < cx - 40 || base - 100 > cy + H || base < cy - 20) continue;
         // onde a copa dela está na tela: é de lá que o vento arranca as folhas
         this._copasNaTela.push({ x: X - cx, y: base - cy - (a.alt + 1) * TILE, w: a.larg * TILE });
-        actors.push({ x: a.x, y: a.y + a.alt - 1, semSombra: true, draw: (c = ctx) => {
+        actors.push({ x: a.x + fx / TILE, y: a.y + a.alt - 1 + fy / TILE, semSombra: true, draw: (c = ctx) => {
           const spr = Assets.blocosFR()[a.tipo];
           // O VENTO (pedido do CAIO): ela balança — a rajada empurra pra direita
           // e cada árvore balança no tempo dela
           // as grandes de Braglitch são mais grossas; as da FLORESTA DE VIRIDIAN são
           // árvores normais, com as camadas de sempre (o CAIO)
-          const grossa = a.tipo === "arvore" && !!this.geo?.braglitch;
+          const grossa = a.tipo === "arvore" && brag;
           const { img, ox, oy } = arvore3d(a.tipo, mx - (X + spr.width / 2), my - base, this.ventoDaArvore(a.x), grossa ? CAMADAS_GRANDE : CAMADAS_NORMAL);
           c.drawImage(img, X - cx + ox, base - spr.height - cy + oy);
         } });
@@ -12022,6 +12515,7 @@ export class OverworldScene {
 
     if (!iso) this.drawFolhas(ctx);
     desenharLuta(this, ctx, cx, cy);              // os números, a bola e o painel da LUTA NO MAPA
+    desenharRobo(this, ctx, cx, cy);              // as zonas vermelhas e as barras dos ROBÔS
     if (this.assobio) this.drawAssobio(ctx, cx, cy);
     if (this.cenaBill && !iso) this.drawCenaBill(ctx, cx, cy);
     else if (!iso && this.st.player.map === "route25_sea_cottage" && this.st.flags.billCasoAtivo && BILL_CASOS[this.st.flags.billCasos || 0]?.noCano)
@@ -12112,11 +12606,25 @@ export class OverworldScene {
     // do menu e das falas
     for (const f of DB.GANCHOS?.hud || []) f(ctx, this.st, { panel, drawText, bar, PAL, W, H, cena: this });
     if (this.banner > 0) this.drawBanner(ctx);
-    else if ((this.paradoT || 0) > 1) this.drawObjetivo(ctx);
+    else if ((this.paradoT || 0) > 1 && !emLutaRobo(this)) this.drawObjetivo(ctx);   // (lutando com o ROBÔ, a barra dele fica lá)
     if (this.viagemBondinho) this.drawBondinho(ctx);
     if (this.viagemLancha) this.drawLancha(ctx);
     if (this.menu) this.drawMenu(ctx);
     if (this.estojoAte && performance.now() < this.estojoAte) desenharEstojo(ctx, this.st, DB, 4, 4, drawText);
+    // a tela das FARLANDS: o calor ondula, o submundo embaralha
+    if (this.farZona === "quente") ondularTela(ctx, W, H);
+    if (this.farZona === "submundo") embaralharTela(ctx, W, H);
+    // a plaquinha das FARLANDS: em que terra você está e a quantos quadradinhos
+    // (a 2ª linha, a PRESSÃO, foi feita e tirada a pedido)
+    if (this.st.noPreto && this.geo) {
+      const tx = textoFarlands(this.geo, this.st.player.x, this.st.player.y);
+      if (tx) {
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(0, 0, W, 11);
+        drawText(ctx, tx, 3, 2, "#c8a0ff");
+      }
+    }
+    if (this.vitrine) this.desenharVitrine(ctx);
     this.dlg.render(ctx);
     if (this.fadeA > 0) fade(ctx, this.fadeA);
     if (this.fx) this.drawBattleFx(ctx);
@@ -12730,6 +13238,25 @@ export class OverworldScene {
   }
 
   drawPlayer(ctx, x, y) {
+    // FARLANDS: inchado, derretendo ou de ferro — o boneco é o mesmo, desenhado
+    // por dentro de uma escala (o pé fica no chão)
+    const fx = this.efeitoNoJogador();
+    if (fx?.balao !== undefined && !this._desenhandoFar) return this.drawPlayerInchado(ctx, x, y, fx);
+    if (fx && !this._desenhandoFar) {
+      this._desenhandoFar = true;
+      ctx.save();
+      const pe = { x: Math.round(x) + TILE / 2, y: Math.round(y) + TILE };
+      // inchando, cresce a partir do MEIO do corpo (pra todos os lados);
+      // derretendo, a partir do pé (ele baixa no chão)
+      const ponto = fx.meio ? { x: pe.x, y: pe.y - 12 } : pe;
+      ctx.translate(ponto.x, ponto.y);
+      ctx.scale(fx.sx, fx.sy);
+      ctx.translate(-ponto.x, -ponto.y);
+      if (fx.filtro) ctx.filter = fx.filtro;
+      try { this.drawPlayer(ctx, x, y); } finally { ctx.restore(); this._desenhandoFar = false; }
+      if (fx.fogo) this.desenharFogo(ctx, pe.x, pe.y - TILE * fx.sy);
+      return;
+    }
     this._telaJogador = { x, y };     // (o ROTOMFONE do menu boia do lado de você)
     // NADANDO: em cima (surfando) ou no FUNDO DO MAR (mergulhado, com quem te leva)
     const nadador = this.st.surfando || (this.map?.submerso && this.st.mergulho?.especie) || null;
@@ -12755,6 +13282,12 @@ export class OverworldScene {
       return desenharPokemon(ctx, this.st.pokesave, x, y + bob, this.st.player.dir, k, 28, this.vistaMon(this.st.player.dir));
     }
     if (this.st.voando && this.st.montaria) return this.drawMontado(ctx, x, y);
+    // MONTADO NO TORTERRA GIGANTE (src/systems/ilhatorterra.js)
+    if (this.st.torterraMontado && !this._iso) {
+      const { set, espelha } = this.olhar(Assets.actor("hero"), this.st.player.dir);
+      const heroi = this.quadro(vestirQuadro(set[0], this.st, this.st.player.dir, Assets.jogador?.() || "hero"), espelha);
+      if (desenharTorterraMontado(this, ctx, x, y, heroi)) return;
+    }
     if (this.map?.ciber) return this.drawNoPorygon(ctx, x, y);   // no CIBERESPAÇO, montado no PORYGON
     // ASSOBIANDO (tools/andar_diagonal/assobio.py): a mão sobe até a boca
     if (this.assobio && this.assobio.t < 0.75 && !this._iso && !nadando && this.drawPlayerAssobio(ctx, x, y)) return;
@@ -13044,13 +13577,26 @@ export class OverworldScene {
     const andando = rumo && performance.now() - (rumoDoSelvagem.get(b).andouEm || -1e9) < 450;
     const passo = rumo && Assets.monAndando(b.mon, rumo,
       andando ? performance.now() * (caca || corre ? 1.6 : 1) + b.x * 137 : 0);
+    // O ALFA NO ESCURO (pedido do CAIO, com o alfa do Legends Arceus): longe de
+    // você (mais de ALFA_SO_OLHOS tiles) ele é só os DOIS OLHOS DE FOGO; perto,
+    // o corpo aparece e os olhos continuam em chama (src/core/olhoalfa.js)
+    const pl = this.st.player;
+    const soOlhos = b.mon.alfa && Math.hypot(b.x - pl.x, b.y - pl.y) > ALFA_SO_OLHOS;
+    let onde;                                    // onde o corpo foi (ou iria) desenhado, e de que desenho
     if (TAMANHO_REAL[b.mon.species]) {
       const L = Math.round(TAMANHO_REAL[b.mon.species] * (b.mon.alfa ? 1.35 : b.mon.mini ? 0.6 : 1));
-      ctx.drawImage(img, Math.round(b.x * TILE - cx + 8 - L / 2), Math.round(b.y * TILE - cy + 16 - L * 0.8 - pulo), L, L);
+      onde = { img, x: Math.round(b.x * TILE - cx + 8 - L / 2), y: Math.round(b.y * TILE - cy + 16 - L * 0.8 - pulo), w: L, h: L };
     } else if (passo) {
       const e = b.mon.alfa ? 1.35 : b.mon.mini ? 0.6 : 1, w = Math.round(passo.width * e), h = Math.round(passo.height * e);
-      ctx.drawImage(passo, Math.round(b.x * TILE - cx + 8 - w / 2), Math.round(b.y * TILE - cy + 15 - h - (caca || corre ? pulo : 0)), w, h);
-    } else ctx.drawImage(reduzido(img, lado), x, y, lado, lado);
+      onde = { img: passo, x: Math.round(b.x * TILE - cx + 8 - w / 2), y: Math.round(b.y * TILE - cy + 15 - h - (caca || corre ? pulo : 0)), w, h };
+    } else onde = { img, x, y, w: lado, h: lado, reduz: true };
+    if (!soOlhos) ctx.drawImage(onde.reduz ? reduzido(img, lado) : onde.img, onde.x, onde.y, onde.w, onde.h);
+    if (b.mon.alfa) {
+      const t = performance.now() / 1000;
+      olhosDoDesenho(onde.img).forEach((o, i) => olhoDeFogo(ctx, onde.x + o.x * onde.w, onde.y + o.y * onde.h,
+        Math.max(1.2, o.r * onde.w * (soOlhos ? 1.1 : 0.8)), t, b.x * 3 + i * 2.1));
+      if (soOlhos) return;                       // no escuro, nem brilhinho nem aviso: só os olhos
+    }
     // shiny e luminoso fora da bola soltam BRILHINHOS (pedido do CAIO, nov/2026)
     if (b.mon.shiny || b.mon.luminoso) brilhinhos(ctx, b.x * TILE - cx + 8, b.y * TILE - cy + 4, lado, b.mon, b.x * 7 + b.y);
     // e o AVISO em cima dele. Perseguidor sem aviso é armadilha: quem toma uma
@@ -13726,6 +14272,9 @@ export class OverworldScene {
     this.dlg.say(T_SELFIE());
   }
 
+  /** a luta selvagem da ILHA DO TORTERRA (src/systems/ilhatorterra.js) */
+  lutaDaIlha(b) { this.entrarEmBatalha("selvagem", b, () => this.game.scenes.push(new BattleScene(), b)); }
+
   /** O dia de hoje (pra o selvagem 3D voltar no dia seguinte) */
   diaDeHoje() { const d = new Date(); return d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000); }
 
@@ -13851,7 +14400,8 @@ export class OverworldScene {
         // o ícone pula como nos jogos (src/systems/animon.js)
         const pulo = puloDoIcone(performance.now() / 1000, i === m.index, mon.hp <= 0);
         Assets.desenhaVivo(ctx, mon, 16, y - 2 + pulo, 24);      // animado (Assets.desenhaVivo)
-        drawText(ctx, mon.nickname, 46, y + 2, PAL.ink);
+        const fimNome = drawText(ctx, mon.nickname, 46, y + 2, PAL.ink);
+        if (simboloGenero(mon)) drawText(ctx, simboloGenero(mon), Math.min(fimNome, 140), y + 2, corGenero(mon));   // ♂/♀
         drawText(ctx, `N${mon.level}`, 152, y + 2, PAL.ink);
         bar(ctx, 46, y + 14, 76, 4, hpPct(mon), hpColor(hpPct(mon)));
         drawText(ctx, `${mon.hp}/${mon.maxHp}`, 130, y + 11, PAL.ink2);

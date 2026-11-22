@@ -37,6 +37,8 @@ export const MTS = [
   "ondadecalor", "pulsosombrio", "cabecadeferro", "ondadelodo", "canhaodeflash", "esferadeaura",
   // MT67 em diante: os 99 GOLPES OFICIAIS a mais que vêm por máquina (src/data/golpes-oficiais.js)
   ...MTS_NOVAS,
+  // a ATRAÇÃO (o GÊNERO, nov/2026): qualquer um que tenha gênero aprende (src/systems/maquinas.js)
+  "atracao",
 ];
 
 /** OS GOLPES DE ALFA (o CAIO: "pkmns alfas geralmente aprendem golpes como giga
@@ -61,7 +63,8 @@ export const PRECO_MT = (n) => { const mv = MOVES[MTS[n - 1]] || MAIS_GOLPES[MTS
 
 /** o que a loja de CELADON vende (o resto só no chão e com os líderes) */
 export const MTS_NA_LOJA = [1, 3, 6, 11, 13, 15, 17, 18, 20, 22, 24, 25, 33, 34, 35, 38, 40, 46,
-  51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66];   // (as fortes custam 5500)
+  51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
+  67 + MTS_NOVAS.length];   // a última: a ATRAÇÃO   // (as fortes custam 5500)
 
 /** o prêmio de cada LÍDER de Kanto, pela insígnia (o número da MT), como no FireRed quando dá */
 export const MT_DO_LIDER = {

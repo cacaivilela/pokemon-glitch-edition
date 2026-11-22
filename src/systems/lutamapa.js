@@ -50,7 +50,7 @@ export const podeLutar = (ow, b) => ligada(ow) && !b.horda && !b.glitch && !b.mo
   && b.mon?.species !== "missingno" && !!ow.quemSegue() && !ow.st.surfando && !ow.st.voando;
 
 /** esse treinador luta no mapa? (dupla, espelho e quem não tem quem te siga: tela de sempre) */
-export const podeLutarTreinador = (ow, trainer) => ligada(ow) && !trainer.dupla && !trainer.espelho && !ow.st.flags?.todasDuplas
+export const podeLutarTreinador = (ow, trainer) => ligada(ow) && !trainer.dupla && !trainer.espelho && !trainer.fusaoRocket && !ow.st.flags?.todasDuplas   // (o PROJETO FUSÃO é sempre em turnos: a fala da fusão desfazendo só existe lá)
   && (trainer.party || []).length > 0 && !!ow.quemSegue() && !ow.st.surfando && !ow.st.voando;
 
 function estado(ow) {

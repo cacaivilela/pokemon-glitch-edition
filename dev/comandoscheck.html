@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- OS COMANDOS DO CHAT (src/systems/comandos.js): abre o jogo, aperta T,
+     digita os comandos de ?cmds= (separados por vírgula), aperta as teclas de
+     ?depois= e tira fotos. Uso: /dev/comandoscheck.html
+     (?de=pallet:12:8&cmds=/jump,/ajuda&depois=KeyJ) — fotos em dev/captures/cmd_NN.png -->
+<meta charset="utf-8">
+<title>comandoscheck</title>
+<style>
+  body { background: #111; color: #ddd; font: 13px monospace; margin: 8px; }
+  img { width: 360px; height: 240px; image-rendering: pixelated; margin: 2px; }
+  iframe { position: absolute; left: -2000px; width: 240px; height: 160px; }
+</style>
+<div id="saida"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const [map, x, y] = (q.get("de") || "pallet:12:8").split(":");
+const cmds = (q.get("cmds") || "/jump").split(",");
+const depois = (q.get("depois") || "KeyJ").split(",").filter(Boolean);
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const saida = document.getElementById("saida");
+const f = document.createElement("iframe");
+// perfil próprio: NUNCA gravar no save.json de quem joga
+f.src = `../index.html?map=${map}&x=${x}&y=${y}&perfil=comandoscheck`;
+document.body.appendChild(f);
+for (let i = 0; i < 50 && !f.contentDocument?.getElementById("screen"); i++) await espera(100);
+await espera(2500);
+const tecla = (type, code, key = code) => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code, key }));
+const aperta = async (code, key) => { tecla("keydown", code, key); await espera(60); tecla("keyup", code, key); await espera(60); };
+for (let i = 0; i < 6; i++) { await espera(400); await aperta("Enter", "Enter"); }
+try {
+  await f.contentWindow.eval(`import("/src/systems/ciclo.js").then((c) => {
+    const ciclo = 2 * c.minutosDaFase() * 60000;
+    window.game.state.relogio = (ciclo - (Date.now() % ciclo)) % ciclo + 1000;
+  })`);
+} catch {}
+await espera(1500);
+const tela = f.contentDocument.getElementById("screen");
+let n = 0;
+const foto = (log) => {
+  const dataUrl = tela.toDataURL();
+  fetch("/__capture", { method: "POST", body: JSON.stringify({ name: `cmd_${String(n++).padStart(2, "0")}`, dataUrl, log }) }).catch(() => {});
+  const img = document.createElement("img"); img.src = dataUrl; img.title = log; saida.appendChild(img);
+};
+for (const c of cmds) {
+  await aperta("KeyT", "t");
+  await espera(200);
+  for (const ch of c) await aperta(ch === "/" ? "Slash" : "Key" + ch.toUpperCase(), ch);
+  foto("digitando " + c);
+  await aperta("Enter", "Enter");
+  await espera(400);
+  foto("depois de " + c + " " + JSON.stringify(f.contentWindow.game.state.comandos || {}));
+}
+for (const k of depois) {
+  const p0 = { ...f.contentWindow.game.state.player };
+  tecla("keydown", k, k); await espera(30); tecla("keyup", k, k);
+  await espera(120); foto(`meio do ${k}`);
+  await espera(400);
+  const p1 = f.contentWindow.game.state.player;
+  foto(`${k}: ${p0.x},${p0.y} -> ${p1.x},${p1.y}`);
+}
+document.title = "comandoscheck pronto";
+</script>

@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>ilha torterra 3D</title>
+<body style="background:#222">
+<script type="module">
+// Vitrine dos modelos da ILHA DO TORTERRA (Pokemon-3D-api): TORTERRA, KYOGRE, GROUDON,
+// RAYQUAZA, de 4 ângulos, ao lado do herói. Salva em dev/captures/ilhatorterra3d.png.
+import { pedirModelo, desenharModelo, modeloPronto } from "/src/core/modelo3d.js";
+const ids = [["torterra", 60], ["kyogre", 60], ["groudon", 60], ["rayquaza", 60]];
+for (const [id] of ids) pedirModelo(id, `/assets/modelos/${id}.glb`, null, { draco: true });
+for (let k = 0; k < 150 && !ids.every(([id]) => modeloPronto(id)); k++) await new Promise((r) => setTimeout(r, 100));
+const angs = [0, 0.8, Math.PI / 2, Math.PI];
+const big = document.createElement("canvas"); big.width = 160 * angs.length * 3; big.height = 140 * ids.length * 3;
+const B = big.getContext("2d"); B.imageSmoothingEnabled = false; B.fillStyle = "#7a9"; B.fillRect(0, 0, big.width, big.height);
+const heroi = new Image(); heroi.src = "/assets/sprites/overworld/ash.png"; await heroi.decode();
+ids.forEach(([id, alt], i) => angs.forEach((a, j) => {
+  const cv = document.createElement("canvas"); cv.width = 160; cv.height = 140; const c = cv.getContext("2d");
+  c.drawImage(heroi, 0, 0, 16, 32, 10, 130 - 30, 16, 32);
+  desenharModelo(c, id, 90, 130, { altura: alt, angulo: a, t: 1 });
+  B.drawImage(cv, j * 480, i * 420, 480, 420);
+}));
+await fetch("/__capture", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "ilhatorterra3d", dataUrl: big.toDataURL(), log: ids.map(([id]) => id + ":" + modeloPronto(id)).join(" ") }) });
+document.title = "PRONTO";
+</script>

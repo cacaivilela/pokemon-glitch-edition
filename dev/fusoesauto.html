@@ -10,10 +10,11 @@ import { DB } from "/src/data/index.js";
 import { Assets } from "/src/core/assets.js";
 import { pedirMon } from "/src/core/sprites.js";
 import * as F from "/src/systems/fusao.js";
-import { jeitoDePintar } from "/src/systems/montagem.js";
+import { jeitoDePintar, acabamento } from "/src/systems/montagem.js";
 Assets.init?.();
 const q = new URLSearchParams(location.search);
 if (q.get("pintura")) jeitoDePintar(q.get("pintura"));   // ?pintura=velha = a de antes
+if (q.get("acabamento") === "0") acabamento(false);      // ?acabamento=0 = sem tirar as emendas
 const PARES = (q.get("pares") || "pikachu+charizard,charizard+pikachu,gengar+bulbasaur,eevee+onix,mewtwo+snorlax,squirtle+pidgeot,gyarados+machamp,jigglypuff+dragonite,psyduck+alakazam,lapras+arcanine,mew+blastoise,magikarp+tauros")
   .split(",").map((p) => p.split("+"));
 for (const [a, b] of PARES) for (const id of [a, b]) { const sp = DB.SPECIES[id]; pedirMon(sp.id || id, sp.spriteDex || sp.dex); }

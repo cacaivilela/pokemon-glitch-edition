@@ -142,7 +142,7 @@ export function decodificar(texto) {
   const nums = String(ivs).split(".").map(Number);
   if (nums.length !== 6 || nums.some((n) => !Number.isFinite(n) || n < 0 || n > 31)) return null;
   const level = Math.max(1, Math.min(100, Number(nivel) || 1));
-  const mon = createMon(species, level, {
+  const mon = createMon(species, level, { semRandom: true,
     ivs: Object.fromEntries(ORDEM_IV.map((k, i) => [k, nums[i]])),
     nickname: apelido || DB.SPECIES[species].name,
     seed: Number(semente) || 0,
@@ -386,7 +386,7 @@ export function monDoGO(reg) {
 
   const apelido = campo(reg, ["nickname", "nick", "apelido", "nome_dado"]);
   const brilho = campo(reg, ["shiny", "isshiny", "brilhante"]);
-  const mon = createMon(species, level, {
+  const mon = createMon(species, level, { semRandom: true,
     ivs: deIVsGO(ivs),
     nickname: String(apelido || DB.SPECIES[species].name).toUpperCase().slice(0, 12),
     moves: learnableMoves(species, level).slice(-4),

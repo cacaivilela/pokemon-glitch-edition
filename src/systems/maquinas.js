@@ -30,6 +30,8 @@ export function podeAprender(mon, item) {
   if (m.so) return m.so.includes(mon.species) ? (mon.moves.some((x) => x.id === m.golpe) ? "jaSabe" : true) : "soMagikarp";
   if (mon.moves.some((x) => x.id === m.golpe)) return "jaSabe";
   const sp = DB.SPECIES[mon.species];
+  // a ATRAÇÃO: todo mundo que tem gênero (src/systems/genero.js)
+  if (m.golpe === "atracao") return mon.genero === "M" || mon.genero === "F" ? true : "naoPode";
   // a regra do CAIO: golpe da lista de golpes dele, ou que ele aprende POR MT nos jogos oficiais
   if ((sp?.learnset || []).some(([, g]) => g === m.golpe)) return true;
   const n = MTS.indexOf(m.golpe) + 1;

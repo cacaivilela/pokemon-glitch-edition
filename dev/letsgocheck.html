@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- A CAPTURA DO LET'S GO (src/scenes/letsgo.js): abre ?letsgo=pidgey num iframe,
+     tira retrato do anel, joga uma bola e tira outro. Vai pra dev/captures/letsgo_*.png -->
+<meta charset="utf-8">
+<style>iframe { width: 240px; height: 160px; }</style>
+<script type="module">
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const f = document.createElement("iframe");
+f.src = "../index.html?letsgo=" + (new URLSearchParams(location.search).get("bicho") || "pidgey") + "&lvl=5&perfil=letsgocheck";
+document.body.appendChild(f);
+const erros = [];
+for (let i = 0; i < 50 && !f.contentWindow?.game; i++) await espera(100);
+f.contentWindow.addEventListener("error", (e) => erros.push(String(e.message)));
+f.contentWindow.addEventListener("unhandledrejection", (e) => erros.push(String(e.reason?.stack || e.reason)));
+const tecla = async (code) => { for (const type of ["keydown", "keyup"]) { f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code, key: code })); await espera(60); } };
+const foto = (name, log = "") => fetch("/__capture", { method: "POST", body: JSON.stringify({ name, dataUrl: f.contentDocument.getElementById("screen").toDataURL(), log: log + "\nERROS:\n" + erros.join("\n") }) });
+await espera(4000);
+const cena = () => f.contentWindow.game?.scenes.top;
+let log = "cena: " + cena()?.constructor.name;
+for (let i = 0; i < 6 && cena()?.fase !== "mira"; i++) { await tecla("Enter"); await espera(700); }
+await espera(500);
+await foto("letsgo_anel", log + " fase " + cena()?.fase);
+await tecla("ArrowUp"); await espera(400);
+await foto("letsgo_frutas", "fase " + cena()?.fase);
+await tecla("ArrowDown"); await espera(200);
+await tecla("KeyZ"); await espera(900);
+await foto("letsgo_comeu", "fase " + cena()?.fase);
+for (let i = 0; i < 4 && cena()?.fase !== "mira"; i++) { await tecla("Enter"); await espera(600); }
+await espera(1200);
+await foto("letsgo_calmo", "fase " + cena()?.fase + " calmo " + cena()?.calmo);
+</script>

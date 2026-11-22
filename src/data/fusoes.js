@@ -132,4 +132,18 @@ export const FUSOES = {
     inicial: i0(13), crescimento: g(2.4, 3.8, 2, 1.2, 1.8, 2.6),
     lore: "QUATRO BRAÇOS E DUAS PERNAS QUE ESTICAM. ELE ALCANÇA VOCÊ DE ONDE ESTIVER.",
   }],
+  // O SEGREDO DO CAIO: a água do BLASTOISE com a planta do VENUSAUR vira um
+  // TORTERRA de verdade (desenho, tipos e atributos dele). Campo `vira`: a
+  // ficha copia aquela espécie inteira — ver comFicha em src/systems/fusao.js.
+  // Continua sendo fusão: SEPARAR devolve os dois.
+  // SECRETA (campo `codigo`): não aparece no C. Na hora de escolher o corpo,
+  // com o outro selecionado, digita T-O-R-T-E-R-R-A no teclado.
+  "blastoise+venusaur": [{
+    id: "torterra", vira: "torterra", codigo: "TORTERRA",
+    lore: "O CASCO DO BLASTOISE VIROU CHÃO E A FLOR DO VENUSAUR CRIOU RAIZ NELE. A MÁQUINA LEU UM TORTERRA.",
+  }],
+  "venusaur+blastoise": [{
+    id: "torterra", vira: "torterra", codigo: "TORTERRA",
+    lore: "A FLOR CAIU, A SEMENTE PEGOU NO CASCO E CRESCEU UMA ÁRVORE. A MÁQUINA LEU UM TORTERRA.",
+  }],
 };

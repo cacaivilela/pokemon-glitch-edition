@@ -2,6 +2,7 @@
 import { pintarPlaneta } from "./core/espacoarte.js";
 import { makeCanvas as fazerCanvas } from "./core/assets.js";
 import { nomesDasMaquinas, golpeDeAlfa } from "./systems/maquinas.js";
+import { MTS, itemDaMT } from "./data/maquinas.js";
 import { garantirCardume, idCardume } from "./systems/cardume.js";
 import { DB, ILHA_GERADA } from "./data/index.js";
 import { LIGA_ETAPAS } from "./data/liga-kanto.js";
@@ -41,6 +42,7 @@ import { minutosDaFase } from "./systems/ciclo.js";
 import { registrarDoEstado, garantirEspecie } from "./systems/fusao.js";
 import { Online } from "./systems/online.js";
 import { carregarDLC, aplicarDLC, ligarDoLink } from "./systems/dlc.js";
+import { carregarMods, aplicarMods, ligarModDoLink } from "./systems/mods.js";
 import { lerCodigo as lerPokesave, criarPokesave, folhaDoJogador } from "./systems/pokesave.js";
 import { guardar as guardarNoBox, cheio as boxCheio } from "./systems/box.js";
 import { TitleScene } from "./scenes/title.js";
@@ -50,7 +52,7 @@ import { BattleScene } from "./scenes/battle.js";
 import { drawText, painelEmBloco, ESCALA_TELA } from "./core/gfx.js";
 import { isoLigado } from "./core/isometrico.js";
 import { url as arquivo } from "./core/base.js";
-import { loadExternalSprites, adiantarDoMapa, adiantarOResto, mapArt, SpriteStore } from "./core/sprites.js";
+import { loadExternalSprites, adiantarDoMapa, adiantarOResto, mapArt, SpriteStore, loadImage } from "./core/sprites.js";
 
 const W = 240, H = 160;
 
@@ -273,7 +275,7 @@ const game = {
   },
 
   giveStarter(id) {
-    const mon = createMon(id, 5);
+    const mon = createMon(id, 5, { semRandom: true });     // o inicial já veio sorteado da mesa
     this.state.party.push(mon);
     this.state.caught[id] = true;
     this.state.seen[id] = true;
@@ -299,6 +301,7 @@ const game = {
   applyData(next) {
     Object.assign(DB, next);
     aplicarDLC();                       // o DB novo veio sem os DLCs
+    aplicarMods();                      // e sem os MODS (src/systems/mods.js)
     this.aplicarIdioma();               // o dicionário pode ter sido reescrito
     registrarDoEstado(this.state);      // o DB novo veio sem as fusões desta partida
     this.state.party.forEach(recalc);
@@ -372,6 +375,10 @@ if (!DB.KANTO?.[DB.START_MAP]) {
 ligarDoLink();
 await carregarDLC();
 aplicarDLC();
+// OS MODS (src/systems/mods.js, página mods/): mesmo formato, logo depois
+ligarModDoLink();
+await carregarMods();
+aplicarMods();
 
 // o save vem do arquivo do computador (save/save.json), não do navegador
 await Save.load();
@@ -404,7 +411,7 @@ if (stash?.state && !game.isValid(stash.state)) {
   // casos ninguém quer ver fanfarra, e no primeiro ela apareceria a cada
   // arquivo salvo.
   const busca = new URLSearchParams(location.search);   // o `q` do arquivo só nasce mais abaixo
-  const atalhoDeDev = busca.has("map") || busca.has("battle") || busca.has("starter") || busca.has("era")
+  const atalhoDeDev = busca.has("map") || busca.has("robo") || busca.has("battle") || busca.has("letsgo") || busca.has("starter") || busca.has("era")
     || busca.has("area") || busca.has("pokesave") || busca.has("lendasbrag") || busca.has("ilhas");
   game.scenes.push(atalhoDeDev ? new TitleScene() : new AberturaScene());
 }
@@ -483,6 +490,26 @@ if (q.has("fantasmas") && !q.has("map")) {
 // ?metas=1 -> na ROTA 1 com metas de exemplo (menu START → METAS)
 if (q.has("metas") && !q.has("map")) {
   for (const [k, v] of [["map", "route1"], ["starter", "charmander:20"], ["party", "pikachu:20"]]) if (!q.has(k)) q.set(k, v);
+}
+// ?eeveepedras=1 -> em PALLET com 3 EEVEE + GENGAR (fantasma), MACHOP (lutador)
+// e MAGNEMITE (metal) e 3 pedras de cada (água, trovão, fogo)
+// ?genero=1 -> GÊNERO E PERSONALIDADE (src/systems/genero.js): na frente do
+// senhor da CRECHE (Rota 5), com um casal de PIKACHU (♂ e ♀), DITTO, MEW,
+// MAGNEMITE (sem gênero) e EEVEE, e a MT150 ATRAÇÃO na mochila
+if (q.has("genero") && !q.has("map")) {
+  for (const [k, v] of [["map", "route5"], ["x", "23"], ["y", "26"], ["dir", "left"], ["starter", "pikachu:20"],
+                        ["party", "pikachu:20,ditto:20,mew:20,magnemite:20,eevee:20"]]) if (!q.has(k)) q.set(k, v);
+}
+// ?eeveepedras=sub -> no SUBTERRÂNEO (embaixo de SAFFRON), pra testar o segredo das 3 pedras
+if (q.get("eeveepedras") === "sub" && !q.has("map")) {
+  const sala = DB.SUBTERRANEO?.SALAS?.saffron_city;
+  if (sala) { q.set("map", DB.SUBTERRANEO.MAPA); q.set("x", sala.x); q.set("y", sala.y); }
+}
+if (q.has("eeveepedras") && !q.has("map")) {
+  for (const [k, v] of [["map", "pallet"], ["starter", "eevee:30"], ["party", "gengar:30,machop:30,magnemite:30,eevee:30,eevee:30"]]) if (!q.has(k)) q.set(k, v);
+}
+if (q.get("eeveepedras") === "sub") {
+  for (const [k, v] of [["starter", "eevee:30"], ["party", "gengar:30,machop:30,magnemite:30,eevee:30,eevee:30"]]) if (!q.has(k)) q.set(k, v);
 }
 if (q.has("segurar") && !q.has("map")) {
   for (const [k, v] of [["map", "route1"], ["starter", "charmander:20"], ["party", "pikachu:20"]]) if (!q.has(k)) q.set(k, v);
@@ -587,7 +614,24 @@ if (ASH_TESTE && !q.has("map")) {
   if (!q.has("party")) q.set("party", "rayquaza:90,garchomp:90,tyranitar:90,metagross:90,salamence:90");
   if (!q.has("flags")) q.set("flags", "bragCampeao");
 }
-if (q.has("map") || q.has("battle") || q.has("era")) {
+// ?robo=kangaskhan | gyarados | megamegameowth -> perto do ROBÔ DA EQUIPE ROCKET
+// (src/data/robos-rocket.js), ainda inteiro, com uma equipe que dá conta
+if (q.has("robo")) {
+  const ONDE = { kangaskhan: ["safari_zone_center", 26, 29, "pikachu:30", "charizard:32,machamp:30"],
+                 gyarados: ["route12", 12, 26, "pikachu:38", "venusaur:38,jolteon:36"],
+                 megamegameowth: ["lumiose", 24, 33, "lucario:62", "pikachu:60,gardevoir:60,charizard:62"] };
+  const [mapa, x, y, inicial, equipe] = ONDE[q.get("robo")] || ONDE.kangaskhan;
+  if (!q.has("map")) { q.set("map", mapa); q.set("x", x); q.set("y", y); }
+  if (!q.has("starter")) q.set("starter", inicial);
+  if (!q.has("party")) q.set("party", equipe);
+}
+// ?ilhatorterra=1 -> na ROTA 20, na frente da ILHA QUE É UM TORTERRA (o resto lá embaixo)
+if (q.has("ilhatorterra") && !q.has("map")) {
+  q.set("map", "route20");
+  if (!q.has("starter")) q.set("starter", "blastoise:75");
+  if (!q.has("party")) q.set("party", "lapras:70,venusaur:72,charizard:72");
+}
+if (q.has("map") || q.has("battle") || q.has("era") || q.has("letsgo")) {
   // &dificuldade=bebe|muitofacil|facil|medio|dificil|quaseimpossivel
   // &regiao=braglitch -> a jornada de BRAGLITCH (CAIO/LARA), mesmo num mapa de Kanto
   game.newGame(GEMEO_TESTE || AMIGOS_TESTE || LIGA_TESTE != null || q.get("regiao") === "braglitch" ? "braglitch" : undefined, q.get("genero") || undefined, q.get("dificuldade") || undefined);
@@ -601,7 +645,7 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
     const mon = game.giveStarter(sid);
     if (sextra === "alfa") mon.alfa = true;
     // no nível pedido, e com os golpes desse nível (não os do 5)
-    if (slvl) { mon.level = slvl; mon.xp = Math.floor(slvl ** 3); mon.moves = createMon(sid, slvl).moves; recalc(mon); mon.hp = mon.maxHp; }
+    if (slvl) { mon.level = slvl; mon.xp = Math.floor(slvl ** 3); mon.moves = createMon(sid, slvl, { semRandom: true }).moves; recalc(mon); mon.hp = mon.maxHp; }
     // atalho de dev: a POKÉDEX já vem na mão (o resto do laboratório não)
     game.state.flags.pokedex = true;
   }
@@ -612,6 +656,16 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
     p.x = q.has("x") ? +q.get("x") : spawn.x;
     p.y = q.has("y") ? +q.get("y") : spawn.y;
     p.dir = q.get("dir") || spawn.dir;
+  }
+  // ?farlands=500 -> já começa nas FARLANDS, 500 quadradinhos à esquerda do
+  // mapa (o da URL, ou a Rota 1) — pra ver as faixas sem andar 9999
+  if (q.has("farlands")) {
+    if (!q.has("map")) p.map = "route1";
+    const g = DB.KANTO[p.map];
+    p.x = -Math.max(1, +q.get("farlands") || 1);
+    p.y = Math.floor((g?.h || 20) / 2) - (Math.floor((g?.h || 20) / 2) % 8);   // numa RUA (não nasce dentro de pilar)
+    p.dir = "left";
+    game.state.noPreto = true;
   }
   if (q.has("badges")) {   // ?badges=3 -> começa com 3 insígnias e o professor te chamando
     const n = Math.min(8, +q.get("badges") || 0);
@@ -740,6 +794,19 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
   if (q.has("party")) {   // ?party=pidgey:8,pikachu:6 -> equipe extra pra teste
     addMons(game.state, q.get("party"));
   }
+  if (q.has("genero")) {
+    const [a, b] = game.state.party;
+    if (a) { a.genero = "M"; a.nickname = "PIKACHU"; }
+    if (b?.species === "pikachu") b.genero = "F";
+    const n = MTS.indexOf("atracao") + 1;
+    if (n) game.state.items[itemDaMT(n)] = 3;
+  }
+  // ?eeveepedras=1 -> as PEDRAS TRANSFORMADAS do EEVEE (src/data/eeveelucoes.js)
+  // e as 3 PEDRAS JUNTAS: 3 pedras de cada na mochila (o time vem lá de cima)
+  if (q.has("eeveepedras")) {
+    for (const it of ["pedra da água", "pedra do trovão", "pedra do fogo"]) game.state.items[it] = Math.max(game.state.items[it] || 0, 3);
+    game.state.items.picareta = 1;              // no SUBTERRÂNEO, é ela que sobe de volta
+  }
   // ?montaria=charizard,lugia&map=route1 -> eles na frente da equipe, sabendo
   // VOAR: é só abrir o menu e escolher VOAR LIVRE (as MONTARIAS VOADORAS)
   if (q.has("montaria")) {
@@ -796,6 +863,29 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
   }
   // ?portal=1&map=sao_lucario&x=25&y=21 -> o PORTAL PARADOXO aberto (o pós-pós-game
   // vencido) e a mochila com os itens de todas as receitas
+  // ?ilhatorterra=1 -> surfando na ROTA 20, na frente da ILHA QUE É UM TORTERRA (src/data/ilha-torterra.js)
+  if (q.has("ilhatorterra")) {
+    const p = game.state.player;
+    // surfando do lado da CARA dele (=pisou: em cima do casco)
+    p.map = "route20"; p.x = 21; p.y = 12; p.dir = "left";
+    if (q.get("ilhatorterra") === "pisou") { p.x = 9; p.y = 10; p.dir = "down"; }
+    // =raiz: já vencido, do lado da RAIZ brilhante; =montado: em cima dele, com a RAIZ DO TORTERRA
+    if (q.get("ilhatorterra") === "raiz") {
+      Object.assign(game.state.flags, { ilhaTPisou: true, ilhaTAcordou: true, ilhaTVencido: true });
+      p.x = 11; p.y = 8; p.dir = "right";
+    }
+    if (q.get("ilhatorterra") === "montado") {
+      Object.assign(game.state.flags, { ilhaTPisou: true, ilhaTAcordou: true, ilhaTVencido: true, ilhaTMontaria: true });
+      game.state.items["raiz do torterra"] = 1;
+      game.state.torterraMontado = true;
+      p.x = 11; p.y = 12; p.dir = "left";
+    }
+    const surfa = createMon("lapras", 60);
+    surfa.moves[0] = { id: "surfar", pp: 15, ppMax: 15 };
+    if (!game.state.party.some((m) => m.moves.some((v) => v.id === "surfar"))) game.state.party.push(surfa);
+    game.state.surfando = q.get("ilhatorterra") === "1" ? "lapras" : null;
+    for (const it of ["ultra ball", "master ball"]) game.state.items[it] = Math.max(game.state.items[it] || 0, 10);
+  }
   if (q.has("portal")) {
     game.state.flags.ppComecou = game.state.flags.ppAcabou = true;
     for (const [it, n] of [["pedra do fogo", 2], ["pedra da água", 2], ["poké bola", 5], ["great ball", 2],
@@ -988,6 +1078,16 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
     }
     if (q.get("fabrica") === "2") { game.state.flags.rocketDesfeita = true; game.state.money = Math.max(game.state.money || 0, 500000); }
   }
+  // ?fusaorocket=1 -> o PROJETO FUSÃO (src/data/projeto-fusao.js) do zero: Rocket ainda existe,
+  // capangas e GIOVANNI de pé, e uma equipe nível 45 (use com &map=rocket_hideout_b4f&x=11&y=15)
+  if (q.has("fusaorocket")) {
+    const st = game.state;
+    delete st.flags.rocketDesfeita; delete st.flags.kantoCampeao; delete st.flags.projetoFusaoDesfeito;
+    for (const k of Object.keys(st.npcState || {})) if (k.includes(".fusao_")) delete st.npcState[k];
+    st.party = [createMon("venusaur", 45), createMon("gyarados", 45), createMon("alakazam", 45)];
+  }
+  // (?robo=: o robô volta inteiro, mesmo que já tenha sido destruído)
+  if (q.has("robo")) for (const k of Object.keys(game.state.flags || {})) if (k.startsWith("robo_")) delete game.state.flags[k];
   // ?mts=1 -> todas as MTs e MOs na mochila (e a MT RAIO ETERNO), pra testar
   if (q.get("mts")) {
     for (const it of nomesDasMaquinas()) game.state.items[it] = Math.max(1, game.state.items[it] || 0);
@@ -1145,6 +1245,14 @@ if (q.has("map") || q.has("battle") || q.has("era")) {
     if (q.has("gigantamax")) { foe.gmax = true; if (game.state.party[0]) game.state.party[0].gmax = true; }
     const bs = game.scenes.push(new BattleScene(), { foe, glitch: q.get("battle").startsWith("missingno"), dyTeste: q.has("dynamax") || q.has("gigantamax") });
     bs.fadeA = 0; bs.fadeDir = 0;
+  }
+  // ?letsgo=pidgey&lvl=5&perfil=teste -> abre direto a CAPTURA DO LET'S GO
+  // (src/scenes/letsgo.js) com 5 de cada fruta e 10 bolas. &alfa=1 / &shiny=1 valem
+  if (q.has("letsgo")) {
+    const id = DB.SPECIES[q.get("letsgo")] ? q.get("letsgo") : "pidgey";
+    const foe = createMon(id, +(q.get("lvl") || 5), { shiny: q.has("shiny"), alfa: q.has("alfa") });
+    for (const [it, n] of [["poké bola", 10], ["great ball", 5], ["razz berry", 5], ["nanab berry", 5], ["pinap berry", 5]]) game.state.items[it] = Math.max(game.state.items[it] || 0, n);
+    import("./scenes/letsgo.js").then(({ LetsGoScene }) => game.scenes.push(new LetsGoScene(), { foe }));
   }
   if (q.get("debug")) game.debug = true;
 }
@@ -1463,6 +1571,11 @@ if (q.has("area")) {
 }
 
 SpriteStore.maps.glitchdim = Assets.glitchRoom(DB.KANTO.glitchdim);
+// TESTE GEN 4 (?gen4=1): a fenda montada com as peças gen 4
+// (tools/gen4/glitchdim_gen4.py). Até a imagem chegar, fica a pintada.
+if (q.get("gen4") === "1") {
+  loadImage(arquivo("assets/maps/gen4/glitchdim.png")).then((img) => { if (img) SpriteStore.maps.glitchdim = img; });
+}
 SpriteStore.maps.tempestade = Assets.stormArt(DB.KANTO.tempestade);
 // AS TRÊS ERAS: mesma função pras três, cada uma com a paleta dela (o `seed` é
 // o do mapa, então a pintura sai igual toda vez que o jogo abre).

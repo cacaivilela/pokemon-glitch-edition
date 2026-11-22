@@ -464,7 +464,7 @@ export const Online = {
           const max = DB.MOVES[m.id].pp;
           return { id: m.id, ppMax: max, pp: Math.max(0, Math.min(max, Math.round(+m.pp || 0))) };
         });
-      const mon = createMon(cru.species, level, {
+      const mon = createMon(cru.species, level, { semRandom: true,
         ivs,
         moves: golpes.length ? golpes.map((g) => g.id) : undefined,
         nickname: String(cru.nickname || sp.name).slice(0, 12),

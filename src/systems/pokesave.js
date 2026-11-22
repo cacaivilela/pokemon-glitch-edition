@@ -51,7 +51,7 @@ export const codigo = (species, cor, nivel, mapa, nome) => [species, cor, nivel,
 /** Monta a partida: o estado já veio de `newGame()`. Devolve o Pokémon que
  *  você é. Começa na ROTA 1 — é mato, e é o começo de tudo. */
 export function criarPokesave(st, { species, cor, nome, nivel = 5, mapa = "route1" }) {
-  const mon = createMon(species, nivel, { shiny: cor === "shiny", luminoso: cor === "luminoso", nickname: nome });
+  const mon = createMon(species, nivel, { semRandom: true, shiny: cor === "shiny", luminoso: cor === "luminoso", nickname: nome });
   mon.eu = true;
   st.party.push(mon);
   st.caught[species] = true;

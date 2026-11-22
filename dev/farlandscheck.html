@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- AS FARLANDS: abre o jogo em várias distâncias (?farlands=N) e tira um
+     retrato de cada (dev/captures/far_<N>.png). Uso: /dev/farlandscheck.html
+     (?d=10,100,800 muda a lista; ?gen4=1 com o estilo gen 4) -->
+<meta charset="utf-8">
+<title>farlandscheck</title>
+<style>
+  body { background: #111; color: #ddd; font: 13px monospace; margin: 8px; }
+  figure { display: inline-block; margin: 4px; }
+  img { width: 480px; height: 320px; image-rendering: pixelated; display: block; }
+  iframe { position: absolute; left: -2000px; width: 240px; height: 160px; }
+</style>
+<div id="saida"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const ds = (q.get("d") || "10,100,800,3000,7000,9998").split(",");
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const saida = document.getElementById("saida");
+async function retrato(d) {
+  const f = document.createElement("iframe");
+  // perfil próprio: NUNCA gravar no save.json de quem joga
+  f.src = `../index.html?farlands=${d}&map=${q.get("map") || "route1"}${q.get("gen4") ? "&gen4=1" : ""}&perfil=farcheck`;
+  document.body.appendChild(f);
+  for (let i = 0; i < 50 && !f.contentDocument?.getElementById("screen"); i++) await espera(100);
+  await espera(2500);
+  for (let i = 0; i < 6; i++) {
+    await espera(400);
+    for (const type of ["keydown", "keyup"]) f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code: "Enter", key: "Enter" }));
+  }
+  await espera(2500);
+  let info = "";
+  try { info = f.contentWindow.eval(`JSON.stringify({p: window.game.state.player, preto: window.game.state.noPreto})`); } catch (e) { info = String(e); }
+  const dataUrl = f.contentDocument.getElementById("screen").toDataURL();
+  fetch("/__capture", { method: "POST", body: JSON.stringify({ name: `far_${d}`, dataUrl, log: info }) }).catch(() => {});
+  const fig = document.createElement("figure");
+  fig.innerHTML = `<img src="${dataUrl}"><figcaption>${d} ${info}</figcaption>`;
+  saida.appendChild(fig);
+  f.remove();
+}
+for (const d of ds) { try { await retrato(d); } catch (e) { saida.append(`${d}: ${e}\n`); } }
+document.title = "farlandscheck pronto";
+</script>

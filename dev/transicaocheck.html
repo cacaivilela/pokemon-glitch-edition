@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- A PASSAGEM DE MAPA PELA BORDA (sem escurecer): abre o jogo perto de uma
+     beirada, segura a seta e fotografa a tela várias vezes enquanto anda.
+     Uso: /dev/transicaocheck.html  (?de=pallet:12:3&seta=up&n=16&cada=150)
+     As fotos vão pra dev/captures/trans_00.png, trans_01.png... -->
+<meta charset="utf-8">
+<title>transicaocheck</title>
+<style>
+  body { background: #111; color: #ddd; font: 13px monospace; margin: 8px; }
+  img { width: 240px; height: 160px; image-rendering: pixelated; margin: 2px; }
+  iframe { position: absolute; left: -2000px; width: 240px; height: 160px; }
+</style>
+<div id="saida"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const [map, x, y] = (q.get("de") || "pallet:12:3").split(":");
+const seta = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[q.get("seta") || "up"];
+const n = +(q.get("n") || 16), cada = +(q.get("cada") || 150);
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const saida = document.getElementById("saida");
+const f = document.createElement("iframe");
+// perfil próprio: NUNCA gravar no save.json de quem joga
+f.src = `../index.html?map=${map}&x=${x}&y=${y}&perfil=transicaocheck`;
+document.body.appendChild(f);
+for (let i = 0; i < 50 && !f.contentDocument?.getElementById("screen"); i++) await espera(100);
+await espera(2500);
+const tecla = (type, code) => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code, key: code }));
+for (let i = 0; i < 6; i++) { await espera(400); tecla("keydown", "Enter"); tecla("keyup", "Enter"); }
+// de dia (o escuro esconde o que se quer ver)
+try {
+  await f.contentWindow.eval(`import("/src/systems/ciclo.js").then((c) => {
+    const ciclo = 2 * c.minutosDaFase() * 60000;
+    window.game.state.relogio = (ciclo - (Date.now() % ciclo)) % ciclo + 1000;
+  })`);
+} catch {}
+await espera(1500);
+const tela = f.contentDocument.getElementById("screen");
+tecla("keydown", seta);
+for (let i = 0; i < n; i++) {
+  const p = f.contentWindow.game?.state?.player;
+  const log = `${i} ${p?.map} ${p?.x},${p?.y}`;
+  const dataUrl = tela.toDataURL();
+  fetch("/__capture", { method: "POST", body: JSON.stringify({ name: `trans_${String(i).padStart(2, "0")}`, dataUrl, log }) }).catch(() => {});
+  const img = document.createElement("img"); img.src = dataUrl; img.title = log; saida.appendChild(img);
+  await espera(cada);
+}
+tecla("keyup", seta);
+document.title = "transicaocheck pronto";
+</script>

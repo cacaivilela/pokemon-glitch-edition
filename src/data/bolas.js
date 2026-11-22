@@ -35,8 +35,19 @@ export const ESTOQUE_BOLAS = [
   { item: "master ball", price: 30000, requer: ["bragCampeao", "kantoCampeao"] },
 ];
 
+/** AS FRUTAS DA CAPTURA DO LET'S GO (src/scenes/letsgo.js): em toda loja, como
+ *  no Poké Mart do Let's Go. RAZZ = mais fácil, NANAB = acalma, PINAP = itens. */
+export const ESTOQUE_FRUTAS = [
+  { item: "razz berry", price: 100 },
+  { item: "nanab berry", price: 100 },
+  { item: "pinap berry", price: 150 },
+];
+
 export const BOLA_LORE = {
   ...Object.fromEntries(BOLAS_NOVAS.map((b) => [b.item, b.lore])),
+  "razz berry": "FRUTA DE CAPTURA: O POKÉMON QUE COME FICA MAIS FÁCIL DE PEGAR NA PRÓXIMA BOLA.",
+  "nanab berry": "FRUTA DE CAPTURA: ACALMA O POKÉMON. ELE PARA DE PULAR E QUASE NÃO FOGE.",
+  "pinap berry": "FRUTA DE CAPTURA: SE O POKÉMON QUE COMEU FOR PEGO, VEM ITEM A MAIS.",
   "great ball": "UMA BOLA MELHOR QUE A COMUM. O ARO AZUL NÃO É ENFEITE: É O QUE SEGURA.",
   "ultra ball": "A MELHOR BOLA QUE SE COMPRA COM DINHEIRO. DEPOIS DELA SÓ TEM SORTE.",
 };

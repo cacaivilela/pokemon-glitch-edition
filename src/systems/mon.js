@@ -1,9 +1,11 @@
 // Criacao de monstros, stats, XP e level up.
 import { DB } from "../data/index.js";
+import { garantirEspecie } from "./fusao.js";
 import { shinyDoEvento } from "./raid.js";
 import { randInt, clamp, chance } from "../core/rng.js";
 import { lugarBate } from "./regionais.js";
 import { naoEvolui, fatorAmizade } from "./segurar.js";
+import { sortearGenero, sortearPersonalidade, garantirGeneroEPersonalidade, aplicarPersonalidade } from "./genero.js";
 
 export const xpForLevel = (lvl) => Math.floor(lvl ** 3);
 
@@ -16,6 +18,17 @@ export function learnableMoves(speciesId, level) {
 }
 
 export function createMon(speciesId, level, opts = {}) {
+  // O RANDOMIZADOR (mods/randomizador.js, opção TUDO): todo Pokémon que nasce
+  // vira outro — selvagem, treinador, presente, ovo, lendário... `semRandom` é
+  // pra quem JÁ é seu (o inicial escolhido, troca online, o que vem do GO)
+  if (DB.RANDOM_ESPECIE && !opts.semRandom) {
+    const antes = speciesId;
+    speciesId = DB.RANDOM_ESPECIE(speciesId) || speciesId;
+    // a FUSÃO sorteada (fus-a-b) só existe depois de montada; se a dupla não
+    // monta, fica a de antes
+    if (!DB.SPECIES[speciesId] && !garantirEspecie(speciesId)) speciesId = antes;
+  }
+  if (!DB.SPECIES[speciesId]) garantirEspecie(speciesId);
   const sp = DB.SPECIES[speciesId];
   const ivs = opts.ivs || {
     hp: randInt(32), atk: randInt(32), def: randInt(32),
@@ -42,6 +55,9 @@ export function createMon(speciesId, level, opts = {}) {
     // Quem foi capturado antes disto tem seed pequeno e continua valendo; só
     // desenha um padrão com menos variação nas duas últimas manchas.
     seed: opts.seed ?? seedNovo(speciesId),
+    // GÊNERO e PERSONALIDADE (src/systems/genero.js)
+    genero: opts.genero !== undefined ? opts.genero : sortearGenero(speciesId),
+    personalidade: opts.personalidade || sortearPersonalidade(),
     hp: 0,
   };
   recalc(mon);
@@ -97,6 +113,8 @@ function seedNovo(id) {
  *  chama tem regra própria (na fenda é 1 a cada N vistos, e não um sorteio).
  *  As duas cores ficam travadas até a missão das cores (shiniesLiberados). */
 export function sortearBrilho({ sorte = 1, shiny = false } = {}) {
+  // o comando /SHINY (src/systems/comandos.js): tudo que nasce, nasce shiny
+  if (DB.COMANDOS?.shiny) return { shiny: true, luminoso: false };
   // a SEMANA DO SHINY (src/data/eventos.js): 1 em 10, e solta as cores travadas
   const semana = shinyDoEvento();
   if (!semana && !shiniesLiberados()) return { shiny: false, luminoso: false };
@@ -117,6 +135,9 @@ export function shiniesLiberados(st = globalThis.game?.state) {
 
 export function recalc(mon) {
   const sp = DB.SPECIES[mon.species];
+  // o GÊNERO e a PERSONALIDADE de quem veio sem (save antigo, troca, presente);
+  // na FUSÃO da oficina a personalidade não mexe na conta (a ficha manda)
+  if (sp) garantirGeneroEPersonalidade(mon);
   if (sp?.shinyLock && (mon.shiny || mon.luminoso)) mon.shiny = mon.luminoso = false;   // SHINY LOCK: nem por troca, ovo ou fusão
   const { base } = sp;
   if (sp.crescimento) {
@@ -159,6 +180,8 @@ export function recalc(mon) {
     const [n0, v0] = vpn[i - 1], [n1, v1] = vpn[i];
     mon.stats.spe = Math.max(1, Math.round((v0 + (v1 - v0) * (mon.level - n0) / (n1 - n0)) * f));
   }
+  // A PERSONALIDADE: um atributo sobe, outro desce (src/systems/genero.js)
+  aplicarPersonalidade(mon);
   // O TRUNFO: o que ele ganhou a mais subindo de nível (ver `gainXp`) é dele
   // pra sempre — soma por cima da conta, mesmo depois de evoluir
   const t = mon.trunfoExtra;

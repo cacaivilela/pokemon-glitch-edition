@@ -39,6 +39,7 @@ export const BERRIES_SABOR = {
   "figy berry": { sabor: [15, 0, 0, 0, 0], cor: "#c8402c", dureza: 1, peso: 1 },
   "nanab berry": { sabor: [0, 0, 10, 10, 0], cor: "#f0d860", dureza: 0, peso: 2 },
   "pinap berry": { sabor: [10, 0, 0, 0, 10], cor: "#e8d040", dureza: 2, peso: 2 },
+  "razz berry": { sabor: [10, 10, 0, 0, 0], cor: "#d0306a", dureza: 1, peso: 2 },
   "liechi berry": { sabor: [30, 10, 30, 0, 0], cor: "#e83848", dureza: 2, peso: 2 },
   "ganlon berry": { sabor: [0, 30, 10, 30, 0], cor: "#4a4ab0", dureza: 3, peso: 2 },
   "salac berry": { sabor: [0, 0, 30, 10, 30], cor: "#48b058", dureza: 2, peso: 2 },
@@ -101,7 +102,7 @@ export const VENDA_BERRIES = [
   { item: "cheri berry", price: 80 }, { item: "chesto berry", price: 80 }, { item: "pecha berry", price: 80 },
   { item: "rawst berry", price: 80 }, { item: "aspear berry", price: 80 }, { item: "oran berry", price: 120 },
   { item: "persim berry", price: 120 }, { item: "leppa berry", price: 150 }, { item: "figy berry", price: 150 },
-  { item: "nanab berry", price: 150 }, { item: "pinap berry", price: 150 },
+  { item: "nanab berry", price: 150 }, { item: "pinap berry", price: 150 }, { item: "razz berry", price: 100 },
 ];
 
 /** Os arbustos da MATA DAS FRUTAS (Ilha Três): cada um dá uma berry, sorteada
@@ -111,7 +112,7 @@ export const ARBUSTOS = {
   mapa: "three_island_berry_forest",
   cresce: 20,
   comuns: ["cheri berry", "chesto berry", "pecha berry", "rawst berry", "aspear berry", "oran berry",
-           "persim berry", "leppa berry", "figy berry", "nanab berry", "pinap berry", "sitrus berry", "lum berry"],
+           "persim berry", "leppa berry", "figy berry", "nanab berry", "pinap berry", "razz berry", "sitrus berry", "lum berry"],
   raras: ["liechi berry", "ganlon berry", "salac berry", "petaya berry", "apicot berry", "lansat berry", "starf berry"],
   // [x, y, rara?]
   lugares: [[12, 5, 0], [22, 6, 0], [13, 10, 0], [16, 15, 0], [22, 21, 0], [11, 24, 0], [25, 24, 0],

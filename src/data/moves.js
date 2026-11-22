@@ -67,6 +67,9 @@ export const MOVES = {
   pegaalma:      { name: "PEGA ALMA",     type: "SOMBRIO",    power: 50, acc: 100, pp: 5,  category: "especial", pegaAlma: true, custoHp: 14 },
   sobrescrever:  { name: "SOBRESCREVER",  type: "GLITCH",     power: 90, acc: 75,  pp: 5,  category: "especial", corrupt: 25, recoil: 0.25 },
   ruidobranco:   { name: "RUÍDO BRANCO",  type: "GLITCH",     power: 0,  acc: 100, pp: 20, category: "status", stat: { target: "foe", key: "spe", delta: -2 }, corrupt: 8 },
+  // ATRAÇÃO (o GÊNERO, src/systems/genero.js): só pega no gênero oposto; quem
+  // se apaixona fica sem atacar metade das vezes (src/scenes/battle.js)
+  atracao:       { name: "ATRAÇÃO",       type: "NORMAL",     power: 0,  acc: 100, pp: 15, category: "status", atracao: true },
 };
 
 export const moveIds = Object.keys(MOVES);

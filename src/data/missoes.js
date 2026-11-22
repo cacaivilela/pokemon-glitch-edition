@@ -357,7 +357,7 @@ export const MISSOES = [
     // vazio da fenda virar chão embaixo dos pés dele.
     id: "pokemon-divino",
     nome: "O POKÉMON DIVINO",
-    mapa: "pallet", x: 13, y: 10, sprite: "prof",
+    mapa: "pallet", x: 10, y: 9, sprite: "prof",   // era 13,10: em cima do telhado do laboratório
     requer: { insignias: 8 },
     objetivo: { tipo: "capturou-especie", especie: "arceus" },
     libera: "arceus",

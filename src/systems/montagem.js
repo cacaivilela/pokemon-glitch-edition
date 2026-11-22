@@ -243,6 +243,43 @@ function repintar(im, deFam, paraFam) {
 // "puro" = o jeito dele inteiro (troca só a cor IGUAL e cola a cara inteira);
 // "onsager" = só a pintura por tons; "velha" = o `repintar` de antes
 let PINTURA = "puro";
+// O ACABAMENTO (22/nov/2026, "melhora o máximo que uma IA consegue"): depois de
+// colar a cara, apaga as EMENDAS — o contorno do corpo que ficou atravessando
+// por dentro da fusão, onde a orelha/chifre/testa da cabeça foi colada por cima
+// dele. `acabamento(false)` desliga (a folha dev/fusoesauto.html: ?acabamento=0)
+let ACABAMENTO = true;
+export function acabamento(on) { ACABAMENTO = !!on; }
+
+/** As linhas do contorno de `im` (pixel escuro encostado no vazio) */
+function bordaEscura(im) {
+  const d = im.data, w = im.width, h = im.height, set = new Set();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (d[i + 3] <= OPACO || brilho(d[i], d[i + 1], d[i + 2]) >= CONTORNO) continue;
+    if (!cheio(im, x + 1, y) || !cheio(im, x - 1, y) || !cheio(im, x, y + 1) || !cheio(im, x, y - 1)) set.add(y * w + x);
+  }
+  return set;
+}
+
+/** Tira as EMENDAS: era contorno de fora (`antes`) e agora está cercado de
+ *  desenho dos quatro lados — virou um risco por dentro. Ganha a cor do
+ *  vizinho claro (de cima primeiro: é de lá que veio a cabeça). */
+function tirarEmendas(im, antes) {
+  const d = im.data, w = im.width;
+  const trocas = [];
+  for (const k of antes) {
+    const x = k % w, y = (k - x) / w;
+    if (!cheio(im, x + 1, y) || !cheio(im, x - 1, y) || !cheio(im, x, y + 1) || !cheio(im, x, y - 1)) continue;
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+      const j = ((y + dy) * w + x + dx) * 4;
+      if (brilho(d[j], d[j + 1], d[j + 2]) >= CONTORNO && !antes.has((y + dy) * w + x + dx)) {
+        trocas.push([k * 4, d[j], d[j + 1], d[j + 2]]);
+        break;
+      }
+    }
+  }
+  for (const [i, r, g, b] of trocas) { d[i] = r; d[i + 1] = g; d[i + 2] = b; }
+}
 export function jeitoDePintar(j) { PINTURA = j; }
 const TONS = 5;
 
@@ -394,6 +431,19 @@ function cabecaMarcada(im, m, N) {
 }
 
 /** `marcaC` (opcional): a cabeça marcada à mão de quem dá a CABEÇA */
+/** Na FUSÃO TRIPLA, as pernas voltam pra cor de quem deu as pernas (o corpo
+ *  juntado guarda elas em `corpo.pernas`, ver juntarPernas). `B` já foi
+ *  repintado com as cores da cabeça; aqui só os pixels das pernas são trocados
+ *  pelos de antes. */
+function devolverPernas(B, corpo, N) {
+  if (!corpo?.pernas) return;
+  const P = pixels(corpo.pernas, N);
+  for (let i = 0; i < B.data.length; i += 4) {
+    if (P.data[i + 3] < 128 || B.data[i + 3] < 128) continue;
+    B.data[i] = P.data[i]; B.data[i + 1] = P.data[i + 1]; B.data[i + 2] = P.data[i + 2];
+  }
+}
+
 export function montarFusao(cabeca, corpo, lado = 64, marcaC = null, opts = {}) {
   const N = Math.max(cabeca?.width || 0, corpo?.width || 0, 16);
   const fim = tela(lado, lado);
@@ -434,6 +484,7 @@ export function montarFusao(cabeca, corpo, lado = 64, marcaC = null, opts = {}) 
 
   // 3: o corpo com as cores da cabeça (as famílias da cabeça contam só nela)
   repintar(B, familias(B), familias(C, cabC));
+  devolverPernas(B, corpo, N);                // a tripla: as pernas com a cor delas
 
   // a cabeça nova, recortada só no pedaço dela
   const so = tela(xC.w, xC.h);
@@ -646,6 +697,15 @@ export function juntarPernas(meio, pernas) {
   out.ctx.clearRect(0, 0, G, G);
   out.ctx.drawImage(baixo.cv, pc.minx, pc.miny, pc.w, pc.h, px, folga + yM, pw, ph);
   out.ctx.drawImage(tronco.cv, 0, 0);
+  // SÓ AS PERNAS, no mesmo lugar (o que o tronco cobre sai): é por aqui que a
+  // fusão sabe quais pixels são as pernas e devolve a COR DE QUEM DEU AS PERNAS
+  // depois de pintar o corpo com as cores da cabeça (pedido do CAIO: no
+  // VAPOREON + JOLTEON + FLAREON, o FLAREON "faltava" — as pernas saíam azuis)
+  const soPernas = tela(G, G);
+  soPernas.ctx.drawImage(baixo.cv, pc.minx, pc.miny, pc.w, pc.h, px, folga + yM, pw, ph);
+  soPernas.ctx.globalCompositeOperation = "destination-out";
+  soPernas.ctx.drawImage(tronco.cv, 0, 0);
+  const pernasFim = tela(N, N);
 
   // cabendo na tela, com os pés no chão
   const im = out.ctx.getImageData(0, 0, G, G);
@@ -655,13 +715,16 @@ export function juntarPernas(meio, pernas) {
     const topo = Math.max(0, Math.min(N - tudo.h, chao - tudo.h + 1));
     const esq = Math.max(0, Math.min(N - tudo.w, tudo.minx - folga));
     fim.ctx.drawImage(out.cv, tudo.minx, tudo.miny, tudo.w, tudo.h, esq, topo, tudo.w, tudo.h);
+    pernasFim.ctx.drawImage(soPernas.cv, tudo.minx, tudo.miny, tudo.w, tudo.h, esq, topo, tudo.w, tudo.h);
     fim.cv.doMeio = (x, y) => [x + folga - tudo.minx + esq, y + folga - tudo.miny + topo];
   } else {
     const f = N / Math.max(tudo.w, tudo.h);
     const w = Math.round(tudo.w * f), h = Math.round(tudo.h * f);
     fim.ctx.drawImage(out.cv, tudo.minx, tudo.miny, tudo.w, tudo.h, Math.round((N - w) / 2), N - h, w, h);
+    pernasFim.ctx.drawImage(soPernas.cv, tudo.minx, tudo.miny, tudo.w, tudo.h, Math.round((N - w) / 2), N - h, w, h);
     fim.cv.doMeio = (x, y) => [(x + folga - tudo.minx) * f + Math.round((N - w) / 2), (y + folga - tudo.miny) * f + N - h];
   }
+  fim.cv.pernas = pernasFim.cv;
   // `doMeio`: onde um ponto do MEIO (em N) foi parar no corpo juntado — pra a
   // cara marcada do meio (os olhos, a boca) continuar valendo na tripla
   return fim.cv;
@@ -711,6 +774,7 @@ export function montarFusaoCara(cabeca, corpo, lado = 64, mC, mB, pintada = null
   if (PINTURA === "puro") repintarExato(B, C, cores.corpo, cores.cabeca);
   else if (PINTURA === "onsager") repintarOnsager(B, C);
   else repintar(B, familias(B), familias(C));
+  devolverPernas(B, corpo, N);                // a tripla: as pernas com a cor delas
   // 2: o tamanho: os olhos de um na distância dos olhos do outro (em meios,
   //    pra pixel esticado não ficar torto)
   // (até 1/4: a cara do BASTIODON tem que caber no MUDKIP)
@@ -733,6 +797,7 @@ export function montarFusaoCara(cabeca, corpo, lado = 64, mC, mB, pintada = null
   const rx = fc.dist / 2 + Math.max(8, fc.dist * 1.35);
   const cima = Math.max(10, fc.dist * 1.7), baixo = fc.boca + Math.max(4, fc.dist * 0.65);
   const d = B.data, s = C.data;
+  const contornoAntes = ACABAMENTO ? bordaEscura(B) : null;
   // A CARA PINTADA À MÃO (dev/marcarcara.html): quando tem, é ELA a região
   let naPintada = null;
   if (pintada?.l?.length) {
@@ -778,6 +843,7 @@ export function montarFusaoCara(cabeca, corpo, lado = 64, mC, mB, pintada = null
       d[j] = s[i]; d[j + 1] = s[i + 1]; d[j + 2] = s[i + 2]; d[j + 3] = 255;
     }
   }
+  if (contornoAntes) tirarEmendas(B, contornoAntes);
   fim.ctx.drawImage(emTela(B), 0, 0, lado, lado);
   return fim.cv;
 }

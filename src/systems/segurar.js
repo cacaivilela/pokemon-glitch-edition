@@ -23,14 +23,31 @@ export function descDoItem(item) {
 
 /** A PEDRA DO TROVÃO que ficou com um FANTASMA volta ASSOMBRADA: é ela que
  *  evolui o MONSTELITO em MONSTELA (src/data/braglitch.js). FANTASMA é quem é
- *  do tipo FANTASMA ou sabe um golpe FANTASMA. */
+ *  do tipo FANTASMA ou sabe um golpe FANTASMA.
+ *
+ *  E as PEDRAS TRANSFORMADAS do EEVEE (src/data/eeveelucoes.js), pelo mesmo
+ *  jeito: a pedra fica com um bicho do tipo certo e volta mudada.
+ *    PEDRA DA ÁGUA + FANTASMA  -> PEDRA DA ÁGUA ASSOMBRADA  (EEVEE -> PAVOREON)
+ *    PEDRA DO TROVÃO + LUTADOR -> PEDRA DO TROVÃO LUTADORA  (EEVEE -> PUNCHEON)
+ *    PEDRA DO FOGO + METAL     -> PEDRA DO FOGO METÁLICA    (EEVEE -> MELTEON)
+ *  A ordem conta: a do trovão num FANTASMA-LUTADOR assombra (é a do MONSTELITO). */
 export const PEDRA_ASSOMBRADA = "pedra do trovão assombrada";
-export function ehFantasma(mon) {
-  if ((DB.SPECIES?.[mon?.species]?.types || []).includes("FANTASMA")) return true;
-  return (mon?.moves || []).some((m) => DB.MOVES?.[m?.id]?.type === "FANTASMA");
+export const PEDRAS_MUDADAS = [
+  { de: "pedra do trovão", tipo: "FANTASMA", vira: PEDRA_ASSOMBRADA, como: "ASSOMBRADA", fala: "assombrou" },
+  { de: "pedra da água", tipo: "FANTASMA", vira: "pedra da água assombrada", como: "ASSOMBRADA", fala: "assombrouAgua" },
+  { de: "pedra do trovão", tipo: "LUTADOR", vira: "pedra do trovão lutadora", como: "LUTADORA", fala: "lutou" },
+  { de: "pedra do fogo", tipo: "AÇO", vira: "pedra do fogo metálica", como: "METÁLICA", fala: "derreteu" },
+];
+/** é do tipo, ou sabe um golpe do tipo */
+export function ehDoTipo(mon, tipo) {
+  if ((DB.SPECIES?.[mon?.species]?.types || []).includes(tipo)) return true;
+  return (mon?.moves || []).some((m) => DB.MOVES?.[m?.id]?.type === tipo);
 }
+export const ehFantasma = (mon) => ehDoTipo(mon, "FANTASMA");
+/** a mudança que este item sofre na mão deste Pokémon (ou null) */
+export const mudancaDaPedra = (mon, it) => PEDRAS_MUDADAS.find((p) => p.de === it && ehDoTipo(mon, p.tipo)) || null;
 /** o item que volta pra mochila quando sai da mão deste Pokémon */
-export const devolvido = (mon, it) => (it === "pedra do trovão" && ehFantasma(mon) ? PEDRA_ASSOMBRADA : it);
+export const devolvido = (mon, it) => mudancaDaPedra(mon, it)?.vira || it;
 
 /** DAR PRA SEGURAR: sai 1 da mochila; o que ele segurava volta pra ela.
  *  Devolve o item velho (ou null). */

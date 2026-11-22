@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- A ILHA QUE É UM TORTERRA (src/systems/ilhatorterra.js): fotos do jogo de
+     verdade, surfando na frente (?ilhatorterra=1) e em cima do casco (=pisou).
+     Uso: /dev/ilhatorterracheck.html -> dev/captures/ilhatorterra_*.png -->
+<meta charset="utf-8"><title>ilhatorterracheck</title>
+<style>iframe { position: absolute; left: -2000px; width: 240px; height: 160px; }</style>
+<script type="module">
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+async function foto(qs, nomes, antes) {
+  const f = document.createElement("iframe");
+  f.src = `../index.html?${qs}&offline=1&perfil=ilhatorterracheck`;
+  document.body.appendChild(f);
+  for (let i = 0; i < 80 && !f.contentDocument?.getElementById("screen"); i++) await espera(100);
+  await espera(2500);
+  for (let i = 0; i < 6; i++) {
+    await espera(400);
+    for (const type of ["keydown", "keyup"]) f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent(type, { code: "Enter", key: "Enter" }));
+  }
+  // de DIA (o relógio do mundo adiantado até o meio da manhã; fase de 15 min)
+  f.contentWindow.eval(`(() => { const fase = 15 * 60000, n = Date.now();
+    window.game.state.relogio = Math.ceil(n / (2 * fase)) * 2 * fase + 0.2 * fase - n; })()`);
+  f.contentWindow.__erros = [];
+  f.contentWindow.addEventListener("error", (e) => f.contentWindow.__erros.push(String(e.message)));
+  f.contentWindow.addEventListener("unhandledrejection", (e) => f.contentWindow.__erros.push(String(e.reason)));
+  if (antes) try { await f.contentWindow.eval(antes); } catch (e) { console.warn(e); }
+  for (const [nome, ms, js] of nomes) {
+    if (js) try { f.contentWindow.eval(js); } catch (e) {}
+    await espera(ms);
+    let log = "";
+    try { log = f.contentWindow.eval(`(() => { const o = window.game.scenes.top; const p = window.game.state.player;
+      return o.constructor.name + " " + p.map + " " + p.x + "," + p.y + " surf=" + window.game.state.surfando + " montado=" + window.game.state.torterraMontado + " raiz=" + window.game.state.items["raiz do torterra"] + " ilhaT=" + JSON.stringify(o.ilhaT && {t:o.ilhaT.t|0}) + " dlg=" + !!o.dlg?.active + " txt=" + JSON.stringify(o.dlg?.lines?.[0] || o.dlg?.text || "") + " erros=" + JSON.stringify(window.__erros) + " esc=" + window.__esc + " esc=" + window.__esc; })()`); } catch (e) { log = String(e); }
+    const dataUrl = f.contentDocument.getElementById("screen").toDataURL();
+    await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "ilhatorterra_" + nome, dataUrl, log }) });
+  }
+  f.remove();
+}
+const fala = "(() => { const o = window.game.scenes.top; o.talkTo(o.npcAt(20, 12)); })()";
+const A = "for (const type of ['keydown','keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyZ', key: 'z' }))";
+// VENCEU: a RAIZ brilhante no casco; puxar → vira MONTARIA
+const raiz = "(() => { const o = window.game.scenes.top; o.dlg.active = false; o.dlg.queue = []; o.dlg.choice = null; o.talkTo(o.npcAt(12, 8)); })()";
+const escolhe0 = "(() => { const d = window.game.scenes.top.dlg; for (let i = 0; i < 9 && d.active && !d.choice; i++) d.next(); const c = d.choice; window.__esc = JSON.stringify(c && c.options); if (c) { d.choice = null; c.cb(0); } })()";
+await foto("ilhatorterra=raiz", [["raiz", 2500], ["puxa", 1200, raiz], ["puxa2", 1500, escolhe0], ["puxa3", 2500, A + ";" + A + ";" + A + ";" + A + ";" + A]]);
+// MONTADO: no mar, andando pra esquerda, e na terra (o pedacinho de chão da ROTA 20)
+const segura = (k, ms) => `window.dispatchEvent(new KeyboardEvent('keydown', { code: '${k}', key: '${k}' })); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: '${k}', key: '${k}' })), ${ms})`;
+await foto("ilhatorterra=montado", [["montado_mar", 3000], ["montado_anda", 900, segura("ArrowLeft", 1500)],
+  ["montado_terra", 2500, "(() => { const o = window.game.scenes.top, p = window.game.state.player; p.x = 43; p.y = 8; p.dir = 'down'; o.snapCamera(); })()"],
+  ["montado_desce", 1500, "(() => { const o = window.game.scenes.top; import('/src/systems/ilhatorterra.js'); })()"]]);
+document.title = "PRONTO";
+</script>
