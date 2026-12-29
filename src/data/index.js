@@ -78,6 +78,12 @@ const golpesMais = await import("./golpes-mais.js" + V);
 const golpesOficiais = await import("./golpes-oficiais.js" + V);
 // AS MTs OFICIAIS (src/data/mt-oficiais.json, tools/mt_oficiais/gerar.py): quem aprende cada MT nos jogos de verdade
 const MT_OFICIAIS = await fetch(arquivo(`src/data/mt-oficiais.json${V || "?v=1"}`)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+// AS FALAS QUE O CAIO ESCREVE no site falas.html, e os momentos da história em que elas mudam
+const FALAS = await fetch(arquivo(`src/data/falas.json${V || "?v=1"}`), { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const momentos = await import("./momentos.js" + V);
+// QUEM ELE TROCOU, TIROU, MUDOU DE LUGAR OU COLOCOU, no mesmo site (src/systems/gente.js)
+const GENTE = await fetch(arquivo(`src/data/gente.json${V || "?v=1"}`), { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const gente = await import("../systems/gente.js" + V);
 // OS POKÉBLOCOS (src/data/pokeblocos.js): as berries, o liquidificador e as condições
 const pokeblocos = await import("./pokeblocos.js" + V);
 // OS EVENTOS (src/data/eventos.js): as raids de evento com data marcada
@@ -129,6 +135,7 @@ const johto = await import("./johto.js" + V);
 const areaZero = await import("./area-zero.js" + V);
 // A FÁBRICA DE POKÉBOLAS (src/data/fabrica.js)
 const fabrica = await import("./fabrica.js" + V);
+const parque = await import("./parque-bolas.js" + V);   // o PARQUE DAS POKÉBOLAS
 // O ESPAÇO SIDERAL (src/data/espaco.js): o foguete de Cinnabar, a Lua e os planetas
 const espaco = await import("./espaco.js" + V);
 // O CONECTADOR DE LENDAS (src/data/conectador.js): CALYREX/KYUREM/NECROZMA juntos com os parceiros
@@ -659,6 +666,7 @@ export function buildDB() {
   espaco.porBaseEspacial(db);       // o FOGUETE em CINNABAR (depois da LIGA)
   fabrica.porFabrica(db);
   projetoFusao.porProjetoFusao(db);   // os capangas fundidos e o GIOVANNI-MEWTWO no ESCONDERIJO ROCKET
+  parque.porParque(db);               // ...que vira PARQUE quando a ROCKET acaba
   // OS FORASTEIROS (src/data/forasteiros.js): bicho de outra região em Kanto, um pouco mais raro
   porForasteiros(db, Object.keys(kanto || {}).filter((id) => !String(id).startsWith("espaco")));
   porForasteirosNasRegioes(db);       // e em BRAGLITCH, KALOS, ÁREA ZERO e no ESPAÇO
@@ -711,6 +719,7 @@ export function buildDB() {
   aplicarUnicas(db, unicas.FORMAS_UNICAS);
   musicasKanto.musicasDoFirered(db);   // Kanto com as músicas do FireRed
   fundoDoMar.gerarFundos(db);          // o FUNDO DO MAR de cada mapa com mar (src/data/fundo-do-mar.js)
+  gente.porGente(db, GENTE);           // por último: vale pra todo mundo que já foi posto
   return db;
 }
 
@@ -909,7 +918,8 @@ function montarDB() {
     AVIAO: kalos.AVIAO,
     AREA_ZERO: areaZero.AREA_ZERO,
     MT_OFICIAIS,
-    FABRICA: fabrica.FABRICA, BOLAS_NOVAS: fabrica.BOLAS_NOVAS,
+    FALAS, GENTE, MOMENTOS: momentos.MOMENTOS,
+    FABRICA: fabrica.FABRICA, PARQUE: parque.PARQUE, BOLAS_NOVAS: fabrica.BOLAS_NOVAS,
     ESPACO: espaco.ESPACO, PLANETAS: espaco.PLANETAS, SOL: espaco.SOL, GALAXIAS: espaco.GALAXIAS,
     CONECTADOR: conectador.CONECTADOR,
     ARVORE: arvoreOca.ARVORE,

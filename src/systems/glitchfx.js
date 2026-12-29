@@ -7,12 +7,15 @@ export const Glitch = {
   burst: 0,        // pico temporario (segundos)
   scanlines: false,
   forced: false,   // ligado pela história (011glitchdimension110)
+  historia: 0,     // o mundo apodrecendo a cada insígnia (src/systems/mundocorrompe.js): só os soluços
   t: 0,
 
-  get enabled() { return !!(DB.CONFIG?.glitchMode || this.forced); },
+  get ligado() { return !!(DB.CONFIG?.glitchMode || this.forced); },
+  get enabled() { return this.ligado || this.historia > 0; },
 
-  hit(amount = 1) {
-    if (!this.enabled) return;
+  /** `daHistoria`: o soluço do mundo apodrecendo, que vale mesmo com o glitchMode desligado */
+  hit(amount = 1, daHistoria = false) {
+    if (!this.ligado && !(daHistoria && this.historia > 0)) return;
     this.burst = Math.min(2.5, this.burst + amount);
   },
 
@@ -23,7 +26,7 @@ export const Glitch = {
 
   get intensity() {
     if (!this.enabled) return 0;
-    const base = Math.max(0, this.level - 20) / 80;
+    const base = this.ligado ? Math.max(0, this.level - 20) / 80 : 0;
     return Math.min(1, base + this.burst * 0.6);
   },
 
@@ -85,7 +88,7 @@ export const Glitch = {
   },
 
   overlay(dst, w, h, k) {
-    if (this.scanlines && this.enabled) {
+    if (this.scanlines && this.ligado) {
       dst.fillStyle = "rgba(0,0,0,.10)";
       for (let y = 0; y < h; y += 2) dst.fillRect(0, y, w, 1);
     }

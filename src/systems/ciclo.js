@@ -40,8 +40,7 @@ export const escuroMaximo = () => cfg().noiteMax ?? 0.58;
  */
 // O RELÓGIO DO MUNDO. Normalmente é o de verdade. Mas ele pode CORRER NA
 // FRENTE: `AVANCO` é quanto o mundo está adiantado em relação ao relógio da
-// parede — é o que o caçador furioso do pokésave faz (60 vezes: cada minuto
-// vira um segundo), e vai no save pra não voltar atrás num F5.
+// parede (o teste de noite usa), e vai no save pra não voltar atrás num F5.
 let AVANCO = 0;
 export const relogio = () => Date.now() + AVANCO;
 export function ajustarRelogio(avancoMs) { AVANCO = Math.max(0, avancoMs || 0); }

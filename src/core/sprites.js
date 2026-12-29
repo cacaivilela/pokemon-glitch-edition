@@ -12,6 +12,7 @@
 //   assets/sprites/tiles/grama.png        tile de 16x16
 import { tirarArvores } from "./arvoreskanto.js";
 import { url } from "./base.js";
+import { Opcoes } from "./opcoes.js";
 import { DB } from "../data/index.js";
 import { fundoArt } from "./fundoarte.js";
 import { MAPAS_GEN4 as LISTA_GEN4 } from "./gen4lista.js";
@@ -123,16 +124,35 @@ export function mapArt(id) {
   return SpriteStore.maps[id];
 }
 
-const GEN4 = (() => { try { return new URLSearchParams(location.search).get("gen4") === "1"; } catch { return false; } })();
+// O ESTILO DOS MAPAS (OPÇÕES → MAPAS). ?gen4=1 / ?gen4=0 na URL manda mais que a opção.
+const GEN4_URL = (() => { try { return new URLSearchParams(location.search).get("gen4"); } catch { return null; } })();
+export const gen4Ligado = () => (GEN4_URL != null ? GEN4_URL === "1" : Opcoes.get("mapas") !== "firered");
 const MAPAS_GEN4 = new Set(LISTA_GEN4);
+
+// a GLITCH DIMENSION tem dois desenhos: o pintado (src/main.js) e o gen 4
+let fendaPintada = null;
+export function porFenda(pintada = fendaPintada) {
+  fendaPintada = pintada;
+  SpriteStore.maps.glitchdim = pintada;
+  if (gen4Ligado()) loadImage(url("assets/maps/gen4/glitchdim.png")).then((img) => { if (img && gen4Ligado()) SpriteStore.maps.glitchdim = img; });
+}
+
+/** troca GEN 4 <-> FIRERED na hora: esquece os desenhos e o mapa carrega de novo */
+export function trocarEstiloDosMapas() {
+  Opcoes.set("mapas", Opcoes.get("mapas") === "firered" ? "gen4" : "firered");
+  for (const id of MAPAS_GEN4) {
+    delete SpriteStore.maps[id]; delete SpriteStore.maps[id + "_over"]; delete SpriteStore.arvores[id];
+  }
+  porFenda();
+}
 
 /** O arquivo do desenho do mapa (`over`: a camada de cima). Mapas IGUAIS
  *  guardam um arquivo só: o kanto.json diz em `png`/`pngOver` qual mapa tem o
  *  arquivo (tools/compacta_mapas.py). */
 export function arquivoMapa(id, over = false) {
-  // TESTE DO ESTILO GEN 4 (22/nov/2026): ?gen4=1 troca os mapas que já têm
-  // desenho novo em assets/maps/gen4 (tools/gen4/*.py). Sem isso, FireRed.
-  if (GEN4 && MAPAS_GEN4.has(id)) return `assets/maps/gen4/${id}${over ? "_over" : ""}.png`;
+  // O ESTILO GEN 4: os mapas de fora que têm desenho novo em assets/maps/gen4
+  // (tools/gen4/*.py). O resto (casas, cavernas) continua FireRed.
+  if (gen4Ligado() && MAPAS_GEN4.has(id)) return `assets/maps/gen4/${id}${over ? "_over" : ""}.png`;
   const arq = DB.KANTO?.[id]?.arte || id;
   const g = DB.KANTO?.[arq];
   return over ? `assets/maps/${g?.pngOver || arq}_over.png` : `assets/maps/${g?.png || arq}.png`;

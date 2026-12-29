@@ -4,6 +4,11 @@ export const CONFIG = {
   // Desligado — o jogo roda 100% limpo, sem nenhum efeito que pareça bug.
   glitchMode: false,
 
+  // O MUNDO APODRECE COM A HISTÓRIA (src/systems/mundocorrompe.js): a cada insígnia
+  // de Kanto, mais pedaços do mapa corrompidos, soluços na tela e letras trocando
+  // nas falas, até o finale quebrar tudo. Vale mesmo com o glitchMode desligado.
+  mundoCorrompe: true,
+
   // Velocidade das animações de batalha (1 = normal, 0 desliga)
   battleAnim: 1,
 

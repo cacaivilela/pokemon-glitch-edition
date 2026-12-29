@@ -12,6 +12,7 @@ import { falar, lerConfig } from "../systems/vozdex.js";
 import { tocarGrito } from "../systems/gritos.js";
 import { Assets } from "../core/assets.js";
 import { panel, drawText, cursor, bar, fade, PAL, LINE_H, wrapText } from "../core/gfx.js";
+import { tipoComNome, tiposEmLinha } from "../core/simbolotipo.js";
 import { Dialogue } from "../systems/dialogue.js";
 import { idFusao, garantirEspecie } from "../systems/fusao.js";
 
@@ -238,7 +239,7 @@ export class PokedexScene {
       const nm = (q) => DB.SPECIES[q]?.name || q;
       drawText(ctx, `${nm(sp.fusao.cabeca)}`.slice(0, 14), 146, 96, PAL.ink2);
       drawText(ctx, `+ ${nm(sp.fusao.corpo)}`.slice(0, 14), 146, 106, PAL.ink2);
-      sp.types.forEach((t, j) => drawText(ctx, t, 148 + j * 44, 116, DB.TYPE_COLOR?.[t] || PAL.ink));
+      tiposEmLinha(ctx, sp.types, 146, 116, 86, PAL.ink);
       drawText(ctx, e === "pego" ? "PEGA" : "VISTA", 146, 126, e === "pego" ? "#2a8a3a" : PAL.ink2);
     } else drawText(ctx, "?", 184, 66, "#9aa0b0");
     drawText(ctx, "▲▼ ANDA  ◀▶ DE 10 EM 10  C ABA", 8, 148, "#ffe0e0");
@@ -281,7 +282,7 @@ export class PokedexScene {
     if (e) {
       const sp = DB.SPECIES[id];
       Assets.desenhaVivo(ctx, { species: id, seed: 1 }, 156, 34, 64);   // animado, quando tem
-      sp.types.forEach((t, j) => drawText(ctx, t, 148, 102 + j * 11, DB.TYPE_COLOR?.[t] || PAL.ink));
+      sp.types.forEach((t, j) => tipoComNome(ctx, t, 146, 102 + j * 11, PAL.ink));
       drawText(ctx, e === "pego" ? "PEGO" : "VISTO", 196, 124, e === "pego" ? "#2a8a3a" : PAL.ink2);
     } else {
       drawText(ctx, "?", 184, 66, "#9aa0b0");
@@ -337,7 +338,7 @@ export class PokedexScene {
     panel(ctx, 4, 23, 232, 122);
     if (pagina === 0) {
       Assets.desenhaVivo(ctx, { species: id, seed: 1 }, 12, 26, 64);
-      sp.types.forEach((t, j) => drawText(ctx, t, 88, 30 + j * 11, DB.TYPE_COLOR?.[t] || PAL.ink));
+      sp.types.forEach((t, j) => tipoComNome(ctx, t, 88, 30 + j * 11, PAL.ink));
       const regiao = DB.REGIAO?.[id] || (sp.dex <= 151 && sp.dex >= 1 ? "KANTO" : sp.foreign ? "DE FORA" : "KANTO");
       drawText(ctx, `REGIÃO ${regiao}`, 88, 54, PAL.ink2);
       const kg = peso(id);

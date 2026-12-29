@@ -104,6 +104,9 @@ def broadcast(payload):
             q.put(msg)
 
 
+_falas_lock = threading.Lock()
+
+
 def watcher():
     prev = snapshot()
     while True:
@@ -940,6 +943,104 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         print(f"\033[36m[grito]\033[0m {especie}: {'tirado do jogo' if p.get('apagar') else 'salvo no jogo'}", flush=True)
         return self._json(200, {"ok": True})
 
+    def falas_post(self):
+        """O site falas.html: as falas novas de UMA pessoa -> src/data/falas.json.
+
+        O arquivo mora em src/data/: quem esta com o jogo aberto recebe na hora
+        (hot-swap). Lista vazia = volta a fala original."""
+        n = int(self.headers.get("Content-Length", 0))
+        try:
+            p = json.loads(self.rfile.read(n) or b"{}")
+            mapa, quem = str(p["mapa"]), str(p["id"])
+            versoes = [{"quando": str(v["quando"])[:40],
+                        "fala": [str(t)[:600] for t in v.get("fala", [])][:40],
+                        "depois": [str(t)[:600] for t in v.get("depois", [])][:40]} for v in p["versoes"]][:80]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return self.send_error(400)
+        def muda(tudo):
+            if versoes:
+                tudo.setdefault(mapa, {})[quem] = versoes
+            else:
+                tudo.get(mapa, {}).pop(quem, None)
+                if not tudo.get(mapa):
+                    tudo.pop(mapa, None)
+        return self.muda_json("falas.json", [mapa, quem], muda)
+
+    def gente_post(self):
+        """O site falas.html: quem foi trocado, tirado, mudado de lugar ou
+        colocado em UM mapa -> src/data/gente.json (src/systems/gente.js)."""
+        n = int(self.headers.get("Content-Length", 0))
+        boneco = lambda s: re.fullmatch(r"(mon:)?[a-z0-9_~:-]{1,60}", str(s))  # noqa: E731
+        try:
+            p = json.loads(self.rfile.read(n) or b"{}")
+            mapa, e = str(p["mapa"]), p["entrada"]
+            ponto = lambda q: {"x": int(q["x"]), "y": int(q["y"]),  # noqa: E731
+                               "dir": q.get("dir") if q.get("dir") in ("up", "down", "left", "right") else "down"}
+            limpo = {
+                "visual": {str(k)[:80]: str(v) for k, v in e.get("visual", {}).items() if boneco(v)},
+                "lugar": {str(k)[:80]: ponto(v) for k, v in e.get("lugar", {}).items()},
+                "fora": sorted({str(x)[:80] for x in e.get("fora", [])}),
+                "novos": [{"id": str(q["id"]), **ponto(q), "sprite": str(q["sprite"])} for q in e.get("novos", [])
+                          if re.fullmatch(r"novo_[a-z0-9]{1,30}", str(q["id"])) and boneco(q["sprite"])][:60],
+            }
+            num = lambda v, a, b: max(a, min(b, int(v)))  # noqa: E731
+            poke = lambda q: {"id": str(q["id"]), "lvl": num(q["lvl"], 1, 100),  # noqa: E731
+                              **({"shiny": True} if q.get("shiny") else {})}
+            for k in ("luta", "presente"):
+                limpo[k] = None if not isinstance(e.get(k), dict) else {}
+            for k, v in (e.get("luta") or {}).items():
+                time = [poke(q) for q in v["time"] if boneco(q["id"])][:6]
+                if time:
+                    limpo["luta"][str(k)[:80]] = {
+                        "nome": str(v.get("nome", ""))[:20], "premio": num(v.get("premio") or 100, 1, 99999),
+                        "ve": num(v.get("ve") or 0, 0, 8), "perdeu": str(v.get("perdeu", ""))[:300], "time": time}
+            for k, v in (e.get("presente") or {}).items():
+                if v.get("mon") and boneco(v["mon"]):
+                    limpo["presente"][str(k)[:80]] = {"mon": str(v["mon"]), "lvl": num(v.get("lvl") or 5, 1, 100),
+                                                      **({"shiny": True} if v.get("shiny") else {})}
+                elif v.get("item"):
+                    limpo["presente"][str(k)[:80]] = {"item": str(v["item"])[:40], "qty": num(v.get("qty") or 1, 1, 99)}
+                fala = [str(t)[:600] for t in v.get("fala") or [] if str(t).strip()][:10]
+                if fala and str(k)[:80] in limpo["presente"]:
+                    limpo["presente"][str(k)[:80]]["fala"] = fala
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return self.send_error(400)
+        for k in ("entala", "largo"):
+            limpo[k] = sorted({str(x)[:80] for x in e[k]}) if isinstance(e.get(k), list) else None
+
+        def muda(tudo):
+            # pagina aberta de antes do botao existir nao manda a lista: fica a que ja tinha
+            for k in ("entala", "largo", "luta", "presente"):
+                if limpo[k] is None:
+                    limpo[k] = tudo.get(mapa, {}).get(k)
+            for k in [k for k, v in limpo.items() if not v]:
+                del limpo[k]
+            if limpo:
+                tudo[mapa] = limpo
+            else:
+                tudo.pop(mapa, None)
+        return self.muda_json("gente.json", [mapa], muda)
+
+    def muda_json(self, arquivo, nomes, muda):
+        """Le src/data/<arquivo>, muda e grava inteiro (troca de uma vez so)."""
+        if any(not x or len(x) > 80 or x in ("__proto__", "constructor", "prototype") for x in nomes):
+            return self.send_error(400)
+        caminho = os.path.join(ROOT, "src", "data", arquivo)
+        with _falas_lock:
+            tudo = {}
+            if os.path.exists(caminho):
+                try:
+                    with open(caminho, encoding="utf-8") as fh:
+                        tudo = json.load(fh)
+                except ValueError:
+                    # arquivo estragado: NUNCA gravar por cima do que ele escreveu
+                    return self.json_out({"ok": False, "erro": arquivo + " estragado"}, 500)
+            muda(tudo)
+            with open(caminho + ".tmp", "w", encoding="utf-8") as fh:
+                json.dump(tudo, fh, ensure_ascii=False, indent=1)
+            os.replace(caminho + ".tmp", caminho)
+        return self.json_out({"ok": True})
+
     def ficha_post(self):
         """A oficina publicou uma ficha de fusao: ela vira CODIGO.
 
@@ -1215,6 +1316,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.mundo_post()
         if self.path.split("?")[0] == "/__som":
             return self.som_post()
+        if self.path.split("?")[0] == "/__falas":
+            return self.falas_post()
+        if self.path.split("?")[0] == "/__gente":
+            return self.gente_post()
         if self.path.split("?")[0] == "/__gritogravado":
             return self.gravado_post()
         if self.path.split("?")[0] == "/__gritogravado_salvar":

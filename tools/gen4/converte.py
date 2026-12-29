@@ -53,6 +53,64 @@ PC_ID = {r * 8 + c for r in range(9, 13) for c in range(4)}
 LOJA_ID = {r * 8 + c for r in range(5, 9) for c in range(4)}
 
 
+# aqui as árvores são do tileset do lugar (não das peças gerais)
+MATA = {"SafariZone_Center", "SafariZone_East", "SafariZone_North", "SafariZone_West", "SixIsland_PatternBush",
+        "ThreeIsland_BerryForest"}
+# aqui a porta é uma caverna ou uma torre especial: nada de casa por cima
+SEM_PREDIO = {"NavelRock_Exterior", "SevenIsland_TanobyRuins", "SevenIsland_TrainerTower", "MtEmber_Exterior"}
+
+
+def segunda_olhada(m, k, tipos):
+    """O que só dá pra saber olhando os vizinhos: escada no barranco, pedra da
+    beira do mar e a boca da caverna."""
+    W, H = m["w"], m["h"]
+    fe = {}
+    def f(i):
+        mid = m["mids"][i]
+        if mid not in fe: fe[mid] = features(F.desenho(m, mid))
+        return fe[mid]
+    T_ = lambda x, y: tipos[y * W + x] if 0 <= x < W and 0 <= y < H else None  # noqa: E731
+    warps = {(w["x"], w["y"]) for w in k.get("warps", [])}
+    if m["folder"] in MATA:
+        # fileirinha de arbusto redondo (1 de largura) não é árvore
+        grosso = set()
+        for y in range(H - 1):
+            for x in range(W - 1):
+                q = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
+                if all(T_(*c) == "arvore" for c in q): grosso.update(q)
+        for i, t in enumerate(tipos):
+            x, y = i % W, i // W
+            if t == "arvore" and (x, y) not in grosso:
+                casa = "predio" in (T_(x - 1, y), T_(x + 1, y), T_(x, y - 1))
+                borda = x in (0, W - 1) or y in (0, H - 1)
+                tipos[i] = "predio" if casa and not borda else "arvore" if borda else "arbusto"
+    if m["folder"] == "BirthIsland_Exterior":
+        # a ponta da ilha: pedra em diagonal, mar e uma árvore
+        for i, t in enumerate(tipos):
+            if t != "predio" or i // W > 19: continue
+            q = f(i)
+            tipos[i] = ("arvore" if q.get("verde", 0) + q.get("verde_esc", 0) > 0.35
+                        else "agua" if q.get("azul", 0) > 0.7 else "barranco")
+    novo = list(tipos)
+    for i, t in enumerate(tipos):
+        x, y = i % W, i // W
+        if t in ("flor", "grama", "terra", "caminho", "calcada") and (x, y) in warps and (f(i).get("escuro", 0) > 0.15 or m["folder"] in SEM_PREDIO):
+            novo[i] = "coisa"
+        elif t in ("calcada", "terra", "caminho") and f(i).get("cinza", 0) + f(i).get("branco", 0) > 0.6:
+            a = x
+            while T_(a - 1, y) == t and x - a < 6: a -= 1
+            b = x
+            while T_(b + 1, y) == t and b - x < 6: b += 1
+            if b - a < 5 and T_(a - 1, y) == "barranco" and T_(b + 1, y) == "barranco": novo[i] = "escada"
+        elif t == "predio":
+            q = f(i)
+            perto = any(T_(x + dx, y + dy) == "agua" for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            if perto and q.get("azul", 0) > 0.08 and q.get("marrom", 0) + q.get("areia", 0) + q.get("vermelho", 0) > 0.15 \
+                    and any(T_(x + dx, y + dy) == "barranco" for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                novo[i] = "barranco"
+    return novo
+
+
 def classifica(m, k):
     """tipo de cada quadradinho do mapa."""
     W, H = m["w"], m["h"]
@@ -80,6 +138,7 @@ def classifica(m, k):
             elif prim and mid in ARBUSTO_ID: tipos.append("arbusto")
             elif prim and mid in PLACA_ID and (x, y) in placas: tipos.append("placa")
             elif prim and g("verde_esc") + g("verde") > 0.6 and g("verde_esc") > 0.25: tipos.append("arvore")
+            elif m["folder"] in MATA and g("verde_esc") + g("verde") + g("menta") + g("azul") + (g("amarelo") + g("areia") + g("marrom") if m["folder"] == "ThreeIsland_BerryForest" and not prim else 0) > 0.6: tipos.append("arvore")
             elif m["folder"] == "ViridianForest" and g("verde_esc") + g("verde") > 0.6: tipos.append("arvore")
             elif prim and 104 <= mid < 192: tipos.append("barranco")   # o bloco das montanhas
             elif prim and g("marrom") + g("areia") > 0.5: tipos.append("barranco")
@@ -138,7 +197,7 @@ def autotile_de_nove(cols, rows):
     return a
 
 
-AUTO_BARRANCO = autotile_de_nove((0, 1, 2), (53, 54, 56))
+AUTO_BARRANCO = autotile_de_nove((0, 1, 2), (175, 176, 178))   # o de topo de PEDRA
 AUTO_AGUA = autotile_de_nove((5, 6, 7), (6, 7, 8))
 
 
@@ -255,7 +314,7 @@ def converte(folder):
     m = F.mapa(folder)
     k = K[m["id"]]
     W, H = m["w"], m["h"]
-    tipos = classifica(m, k)
+    tipos = segunda_olhada(m, k, classifica(m, k))
     T_ = lambda x, y: tipos[y * W + x] if 0 <= x < W and 0 <= y < H else None  # noqa: E731
 
     # o desenho antigo (pra o que não tem peça) — em 32px
@@ -276,6 +335,7 @@ def converte(folder):
             base.alpha_composite(GRAMA, (x * T, y * T))
     eh = lambda conj: (lambda a, b: (T_(a, b) in conj) if T_(a, b) is not None else True)  # noqa: E731
     CHAO_TERRA = {"terra", "caminho", "calcada"}
+    AGUA_OU_PEDRA = {"agua", "agua_bloq", "barranco"}
     for y in range(H):
         for x in range(W):
             t = T_(x, y)
@@ -288,9 +348,15 @@ def converte(folder):
             elif t == "flor":
                 base.alpha_composite(FLOR, (x * T, y * T))
             elif t in ("agua", "agua_bloq"):
-                autotile(base, AUTO_AGUA, x, y, eh({"agua", "agua_bloq"}))
+                autotile(base, AUTO_AGUA, x, y, eh(AGUA_OU_PEDRA))
+            elif t == "escada":
+                base.alpha_composite(peca(3, 55), (x * T, y * T))
             elif t == "barranco":
-                autotile(base, AUTO_BARRANCO, x, y, eh({"barranco"}))
+                # pedra na beira do mar: água por baixo dela, e não grama
+                # (menos quando em cima dela é chão: aí apareceria uma tira de água na terra)
+                if T_(x, y - 1) in ("agua", "barranco") and any(T_(x + dx, y + dy) == "agua" for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                    base.alpha_composite(AUTO_AGUA.crop((32, 64, 64, 96)), (x * T, y * T))
+                autotile(base, AUTO_BARRANCO, x, y, eh({"barranco", "escada"}))
             elif t and t.startswith("degrau"):
                 cx, cy = {"4": (1, 17), "5": (2, 16), "6": (0, 16), "7": (1, 15)}[t[-1]]
                 base.alpha_composite(peca(cx, cy), (x * T, y * T))
@@ -313,6 +379,8 @@ def converte(folder):
 
     # 3) prédios: cada bloco do FireRed vira um prédio gen 4 do mesmo tamanho
     warps = [(w["x"], w["y"]) for w in k.get("warps", [])]
+    if folder in MATA:      # os corredores da beirada são saída, não casa
+        warps = [(a, b) for a, b in warps if 8 < a < W - 8 and 4 < b < H - 7]
     blocos = []
     for comp in componentes(W, H, tipos, "predio"):
         xs = [j % W for j in comp]; ys = [j // W for j in comp]
@@ -324,7 +392,7 @@ def converte(folder):
         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
         w, h = x1 - x0 + 1, y1 - y0 + 1
         portas = [(a, b) for a, b in warps if x0 <= a <= x1 and y0 <= b <= y1 + 1]
-        if not portas or w < 2 or h < 2 or h > 2 * w + 2 or w > 4 * h + 4:
+        if folder in SEM_PREDIO or w > 14 or h > 11 or not portas or w < 2 or h < 2 or h > 2 * w + 2 or w > 4 * h + 4:
             # sem porta: não é casa (estátua, poste, muro...) — fica o desenho antigo
             for j in comp:
                 x, y = j % W, j // W
@@ -415,19 +483,24 @@ def converte(folder):
 
 def grava_lista():
     pasta = os.path.join(RAIZ, "assets/maps/gen4")
-    ids = sorted(f[:-4] for f in os.listdir(pasta) if f.endswith(".png") and not f.endswith("_over.png"))
+    ids = sorted(f[:-4] for f in os.listdir(pasta) if f.endswith(".png") and not f.endswith("_over.png") and f != "glitchdim.png")
     with open(os.path.join(RAIZ, "src/core/gen4lista.js"), "w") as f:
         f.write("// Mapas que já têm desenho GEN 4 (gerado por tools/gen4/converte.py).\n")
         f.write(f"export const MAPAS_GEN4 = {json.dumps(ids)};\n")
     return ids
 
 
+def um(f):
+    try:
+        return f"ok {converte(f)}"
+    except Exception as e:  # noqa: BLE001
+        return f"FALHOU {f} {e!r}"
+
+
 if __name__ == "__main__":
-    lista = sys.argv[1].split(",") if len(sys.argv) > 1 else [f for f in F.KANTO_FORA if f != "PalletTown"]
-    for f in lista:
-        try:
-            print("ok", converte(f))
-        except Exception as e:  # noqa: BLE001
-            import traceback; traceback.print_exc()
-            print("FALHOU", f, e)
+    lista = sys.argv[1].split(",") if len(sys.argv) > 1 else [f for f in F.KANTO_FORA + F.ILHAS if f != "PalletTown"]
+    from multiprocessing import Pool
+    with Pool(4) as p:
+        for linha in p.imap_unordered(um, lista):
+            print(linha)
     print(len(grava_lista()), "mapas gen 4")

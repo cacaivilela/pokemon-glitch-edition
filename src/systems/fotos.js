@@ -6,7 +6,7 @@
 // A foto não é imagem gravada: é o que estava lá (quem, onde, quando) e a
 // cena monta na hora — o retrato de batalha dos dois na frente do lugar.
 import { DB } from "../data/index.js";
-import { folhaDoJogador } from "./pokesave.js";
+import { folhaDoJogador } from "./jogador.js";
 import { LENDARIOS } from "../data/leilao.js";
 
 const MAX = 300;

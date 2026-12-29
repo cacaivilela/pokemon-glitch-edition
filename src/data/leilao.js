@@ -72,6 +72,7 @@ export const VENDA = {
     "dubious disc": 1050,
     "pepita": 5000,               // os achados da mina (src/data/mineracao.js)
     "pepita grande": 20000,
+    "pena bonita": 3000,           // a do GORDO ENTALADO: 3 miligramas
     "estrela": 1500,
     "troféu de pallet": 8e21,     // 8 ZILHÕES (ver `moeda` em src/core/gfx.js)
   },

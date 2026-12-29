@@ -17,6 +17,7 @@ import { desenharItem } from "../core/itens.js";
 import { Input } from "../core/input.js";
 import { Audio2 } from "../core/audio.js";
 import { drawText, panel, PAL, bar, hpColor } from "../core/gfx.js";
+import { tipoComNome } from "../core/simbolotipo.js";
 import { Dialogue } from "../systems/dialogue.js";
 
 const COLS = 6, ROWS = 5, POR_CAIXA = COLS * ROWS;
@@ -291,7 +292,7 @@ export class PcScene {
     drawText(ctx, (x.shiny ? "*" : "") + x.nickname.slice(0, 11), 8, 76, x.shiny ? "#d8a828" : PAL.ink);
     drawText(ctx, `NV ${x.level}`, 8, 88, PAL.ink2);
     const tipos = DB.SPECIES[x.species]?.types || [];
-    tipos.forEach((t, k) => drawText(ctx, t, 8, 100 + k * (tipos.length > 2 ? 8 : 11), DB.TYPE_COLOR?.[t] || PAL.ink2));   // a tripla tem 3
+    tipos.forEach((t, k) => tipoComNome(ctx, t, 8, 100 + k * (tipos.length > 2 ? 8 : 11), PAL.ink2));   // a tripla tem 3
     const pct = x.maxHp ? x.hp / x.maxHp : 0;
     drawText(ctx, "HP", 8, 126, PAL.ink2);
     bar(ctx, 22, 128, 54, 4, pct, hpColor(pct));

@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- SÍMBOLOS DOS TIPOS: abre o jogo uma vez só (perfil próprio, nunca o save de
+     quem joga) e desenha as telas direto num canvas. Sai em dev/captures/tipos_*.png -->
+<meta charset="utf-8"><title>tiposcheck</title>
+<iframe id="f" style="width:480px;height:320px"></iframe>
+<script type="module">
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const f = document.getElementById("f"), erros = [];
+const manda = (name, dataUrl) => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "tipos_" + name, dataUrl, log: erros.join("|") }) });
+f.src = "../index.html?perfil=tiposcheck&dextudo=kanto&battle=gyarados&lvl=30&meu=charizard&meugolpes=lancachamas,investida";
+for (let i = 0; i < 100 && !f.contentWindow.game?.scenes?.top?.mine; i++) await espera(150);
+await espera(800);
+const g = f.contentWindow.game, luta = g.scenes.top;
+const mod = (m) => f.contentWindow.eval(`import("/src/${m}")`);
+async function tela(nome, fn) {
+  const c = document.createElement("canvas"); c.width = 240; c.height = 160;
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#88a"; ctx.fillRect(0, 0, 240, 160);
+  try { await fn(ctx); } catch (e) { erros.push(nome + ": " + (e.stack || e)); }
+  await manda(nome, c.toDataURL());
+}
+await tela("batalha", (ctx) => { luta.menu = { type: "moves", index: 0 }; luta.drawMenu(ctx); });
+const { PokedexScene } = await mod("scenes/pokedex.js");
+const dex = new PokedexScene(); dex.game = g; dex.enter({});
+dex.dlg.queue = []; dex.dlg.active = false; dex.fadeA = 0; dex.index = 5;
+await tela("lista", async (ctx) => { dex.render(ctx); await espera(500); dex.render(ctx); });
+await tela("ficha", (ctx) => { dex.ficha = { id: "charizard", pagina: 0 }; dex.render(ctx); });
+const { tiposEmLinha } = await mod("core/simbolotipo.js");
+await tela("linhas", (ctx) => {
+  ctx.fillStyle = "#f8f8f8"; ctx.fillRect(0, 0, 240, 160);
+  [["FOGO"], ["PSÍQUICO", "ELÉTRICO"], ["ÁGUA", "GELO"], ["AÇO", "FADA", "DRAGÃO"], ["LUZ"]].forEach((t, i) => tiposEmLinha(ctx, t, 148, 10 + i * 14, 84, "#333"));
+});
+await manda("fim");
+</script>

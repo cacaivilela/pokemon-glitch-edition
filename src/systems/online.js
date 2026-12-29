@@ -13,7 +13,7 @@ import { DB } from "../data/index.js";
 import { Net } from "../core/net.js";
 import { createMon, recalc } from "./mon.js";
 import { garantirEspecie } from "./fusao.js";
-import { spriteOnline } from "./pokesave.js";
+import { folhaDoJogador } from "./jogador.js";
 
 const cfg = () => DB.ONLINE || {};
 const txt = (k, vars = {}) =>
@@ -297,7 +297,7 @@ export const Online = {
     this._ultimaPos = chave;
     Net.manda("pos", {
       mapa: player.map, x: player.x, y: player.y, dir: player.dir,
-      sprite: spriteOnline(st), andando: !!andando,
+      sprite: folhaDoJogador(st), andando: !!andando,
     });
   },
 

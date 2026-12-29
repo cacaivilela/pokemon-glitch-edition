@@ -43,7 +43,7 @@ import { registrarDoEstado, garantirEspecie } from "./systems/fusao.js";
 import { Online } from "./systems/online.js";
 import { carregarDLC, aplicarDLC, ligarDoLink } from "./systems/dlc.js";
 import { carregarMods, aplicarMods, ligarModDoLink } from "./systems/mods.js";
-import { lerCodigo as lerPokesave, criarPokesave, folhaDoJogador } from "./systems/pokesave.js";
+import { folhaDoJogador } from "./systems/jogador.js";
 import { guardar as guardarNoBox, cheio as boxCheio } from "./systems/box.js";
 import { TitleScene } from "./scenes/title.js";
 import { AberturaScene } from "./scenes/abertura.js";
@@ -52,7 +52,7 @@ import { BattleScene } from "./scenes/battle.js";
 import { drawText, painelEmBloco, ESCALA_TELA } from "./core/gfx.js";
 import { isoLigado } from "./core/isometrico.js";
 import { url as arquivo } from "./core/base.js";
-import { loadExternalSprites, adiantarDoMapa, adiantarOResto, mapArt, SpriteStore, loadImage } from "./core/sprites.js";
+import { loadExternalSprites, adiantarDoMapa, adiantarOResto, mapArt, SpriteStore, loadImage, porFenda } from "./core/sprites.js";
 
 const W = 240, H = 160;
 
@@ -412,7 +412,7 @@ if (stash?.state && !game.isValid(stash.state)) {
   // arquivo salvo.
   const busca = new URLSearchParams(location.search);   // o `q` do arquivo só nasce mais abaixo
   const atalhoDeDev = busca.has("map") || busca.has("robo") || busca.has("battle") || busca.has("letsgo") || busca.has("starter") || busca.has("era")
-    || busca.has("area") || busca.has("pokesave") || busca.has("lendasbrag") || busca.has("ilhas");
+    || busca.has("area") || busca.has("lendasbrag") || busca.has("ilhas");
   game.scenes.push(atalhoDeDev ? new TitleScene() : new AberturaScene());
 }
 
@@ -1476,27 +1476,6 @@ if (q.has("presente")) {
   if (game.scenes.top instanceof OverworldScene) entregar(game.state);
 }
 
-// ?pokesave=vulpixalola.shiny.NEVE -> uma partida NOVA em que você é aquele
-// Pokémon (src/systems/pokesave.js; o link sai da página pokesave/). Apaga a
-// partida atual, como um NOVO JOGO — e tira o parâmetro da URL, senão cada
-// recarregada recomeçava do zero.
-if (q.has("pokesave") && !stash?.state) {
-  const pedido = lerPokesave(q.get("pokesave"));
-  if (!pedido) console.warn("[pokesave] código inválido:", q.get("pokesave"));
-  else {
-    game.newGame();
-    criarPokesave(game.state, pedido);
-    Glitch.level = game.state.corruption;
-    game.scenes.replace(new OverworldScene());
-    game.autosave(true);
-    try {
-      const u = new URL(location.href);
-      u.searchParams.delete("pokesave");
-      history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
-    } catch {}
-  }
-}
-
 // ?give=spearow:10,cranidos:19 -> entrega os Pokémon na partida que for carregada
 // (funciona com CONTINUAR: não começa jogo novo, não apaga nada)
 if (q.has("give")) {
@@ -1570,12 +1549,8 @@ if (q.has("area")) {
   game.newGame = (...a) => { const st = newOrig(...a); entrar(st); return st; };
 }
 
-SpriteStore.maps.glitchdim = Assets.glitchRoom(DB.KANTO.glitchdim);
-// TESTE GEN 4 (?gen4=1): a fenda montada com as peças gen 4
-// (tools/gen4/glitchdim_gen4.py). Até a imagem chegar, fica a pintada.
-if (q.get("gen4") === "1") {
-  loadImage(arquivo("assets/maps/gen4/glitchdim.png")).then((img) => { if (img) SpriteStore.maps.glitchdim = img; });
-}
+// a fenda: pintada em código, ou a montada com as peças gen 4 (OPÇÕES → MAPAS)
+porFenda(Assets.glitchRoom(DB.KANTO.glitchdim));
 SpriteStore.maps.tempestade = Assets.stormArt(DB.KANTO.tempestade);
 // AS TRÊS ERAS: mesma função pras três, cada uma com a paleta dela (o `seed` é
 // o do mapa, então a pintura sai igual toda vez que o jogo abre).

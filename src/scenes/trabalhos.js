@@ -5,6 +5,7 @@
 import { Input } from "../core/input.js";
 import { Audio2 } from "../core/audio.js";
 import { panel } from "../core/gfx.js";
+import { tiposEmLinha } from "../core/simbolotipo.js";
 import { drawText } from "../core/font.js";
 import { TRABALHOS as T } from "../data/trabalhos.js";
 import { trabalhosNaTela, falta, textoTempo, doBox, mandar, buscar } from "../systems/trabalhos.js";
@@ -108,7 +109,8 @@ export class TrabalhosScene {
       if (j && this.modo === "lista") {
         const f = falta(this.st, j.id);
         const como = f === 0 ? X.pronto : f != null ? X.volta.replace("{T}", textoTempo(f)) : X.livre;
-        drawText(ctx, `PEDE: ${j.tipos.join(" ")}`.slice(0, 37), 12, 112, "#304080");
+        drawText(ctx, "PEDE:", 12, 111, "#304080");
+        tiposEmLinha(ctx, j.tipos, 46, 111, 184, "#304080");
         drawText(ctx, como, 12, 122, f === 0 ? "#208030" : "#202020");
       }
     } else if (this.modo === "mons" || (this.modo === "fala" && this.depois === "mons")) {

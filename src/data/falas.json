@@ -1,0 +1,256 @@
+{
+ "pallet": {
+  "missao_pokemon-divino": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "VAI PEGAR SEU POKÉMON,A SUA JORNADA ESTÁ PRESTES A COMEÇAR!"
+    ],
+    "depois": [
+     ""
+    ]
+   },
+   {
+    "quando": "inicial",
+    "fala": [
+     "CUIDE BEM DE SEUS POKÉMON  E DEIXE-OS FORTES PRA LUTAR,O PODER  DE SEUS POKÉMON TAMBÉM É SEU"
+    ],
+    "depois": [
+     ""
+    ]
+   },
+   {
+    "quando": "missingno",
+    "fala": [
+     "VOCÊ PEGOU O MISSIGNO. ISSO DEVIA SER IMPOSSÍVEL,MAS GRÁÇAS A VOCÊ E ARCEUS DEU TUDO CERTO"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "menina": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "TECNOLOGIA É INCRÍVEL!",
+     "O PROF. CARVALHO GUARDA UM POKÉMON INTEIRO DENTRO DE UMA BOLA.",
+     "NÃO É DEMAIS?",
+     "...",
+     "AGORA SAII DAQUI... É SÉRIO",
+     "E PARA DE OLHAR PRA MINHA BARRIGA POIS EU NÃO SOU GORDO...*MESMO EU SENDO GORDO*"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "velho": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "NÃO SAIA DA VILA SEM UM POKÉMON!",
+     "A GRAMA ALTA DA ROTA 1 É PERIGOSA PRA QUEM ANDA SOZINHO.",
+     "MEU FILHO QUANDO ERA CRIANÇA FOI NA ROTA 1 SEM POKÉMON E VOLTOU COM O BRAÇO QUEBRADO"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "pewter_city": {
+  "missao_x-marca-o-lugar": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "TRABALHO NO MUSEU. CATALOGO MAPA VELHO — E ONTEM ACHEI UM QUE NÃO É MAPA.",
+     "É UM DESENHO DA FLORESTA VIRIDIAN COM UM X NO MEIO E NENHUMA LEGENDA.",
+     "MEDI TRÊS VEZES: O X CAI NUMA CLAREIRA QUE NÃO ESTÁ EM MAPA NENHUM DEPOIS DESSE.",
+     "VÁ ATÉ O X. SE TIVER ALGUMA COISA LÁ, EU PRECISO QUE SEJA VOCÊ A VER."
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "mt_moon_b2f": {
+  "n4": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "NÃO OLHA PRA MIM.",
+     "SOME DA FACE DA TERRA,MULEQUE OU VOU TE DESTROÇAR"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "n5": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "NÃO PRESTE ATENÇÃO NO CAPANGA ROUBANDO A PEDRA DA LUA",
+     "SOME DAQUI, SEU TONTO"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "cerulean_city": {
+  "missao_y-da-morte": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "EU ERA DA MANUTENÇÃO DA USINA. ESTAVA LÁ NO DIA EM QUE ELA MORREU.",
+     "NÃO FOI CURTO, NÃO FOI RAIO, NÃO FOI FALTA DE ÁGUA. A ENERGIA SIMPLESMENTE SAIU.",
+     "FICOU UMA MARCA QUEIMADA NA PAREDE DO GERADOR. UM Y, DO TAMANHO DA PAREDE.",
+     "NINGUÉM MAIS ENTRA LÁ. VOCÊ ENTRA?"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "n7": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "ANDA LOGO, PERDEDOR,VAI DESAFIAR UM RATTATA PRA PERDER"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "route24": {
+  "n2": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "OS POKÉMON DAQUI SÃO DIFERENTES DOS DA MINHA CIDADE."
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "n4": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "ADORO OLHAR A GRAMA ALTA DE LONGE, VOCÊ TAMBÉM?"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "route20": {
+  "n1": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "OS POKÉMON DAQUI SÃO DIFERENTES DOS DE CERULEAN",
+     "ADORO OLHAR O MAR DE LONGE."
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "n3": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "ROCK AND ROLL! MANO!",
+     "MEU AMPLIFICADOR TÁ NO MÁXIMO. A BATERA VAI EXPLODIR SEUS TÍMPANOS!"
+    ],
+    "depois": [
+     "WOO-HUUL!  IRADO MANO!",
+     "(ELE FEZ UMA VIRADA IRADA E UM TAPINHA NAS SUAS COSTAS)"
+    ]
+   }
+  ]
+ },
+ "cinnabar_island_pokemon_center_1f": {
+  "n1": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "JÁ DERROTEI TRÊS LÍDERES.",
+     "TIPOS IMPORTAM MAIS QUE NÍVEL.",
+     "MAS  MEU AMIGO,FOI DIFÍCIL",
+     "CÁ ENTRE NÓS*EU SÓ USO TIPO PSÍQUICO*"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "victory_road_2f": {
+  "novo_my5s0tl9": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "O CHÃO VIVE QUEBRANDO ONDE EU TÔ PASSANDO NESSA CAVERNA,MAS EU SÓ PESO 100 QUILOS,POR QUÊ SERÁ QUE QUEBRA?"
+    ],
+    "depois": [
+     "ME AJUDA AQUI,ENTALEI NESSE BURACO"
+    ]
+   },
+   {
+    "quando": "pena2meses",
+    "fala": [
+     "TIRARAM AQUELA PENA PESADA DE MIM E OLHA SÓ: FIQUEI 7 VEZES MAIS MAGRO!"
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ },
+ "vermilion_city": {
+  "novo_my8lx7pa": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "VU TE DESTROÇAR"
+    ],
+    "depois": [
+     "EU  SOU TOLO..."
+    ]
+   }
+  ],
+  "n5": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "O MAR TÁ BRAVO HOJE.",
+     "JÁ NAVEGUEI ATÉ AS ILHAS SEVII."
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ],
+  "novo_my8m2ml6": [
+   {
+    "quando": "sempre",
+    "fala": [
+     "... CUIDADO COM  MAR...."
+    ],
+    "depois": [
+     ""
+    ]
+   }
+  ]
+ }
+}

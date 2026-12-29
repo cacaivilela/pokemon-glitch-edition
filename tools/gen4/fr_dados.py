@@ -17,6 +17,16 @@ Route10 LavenderTown Route8 Route7 CeladonCity SaffronCity Route16 Route17
 Route18 FuchsiaCity Route12 Route13 Route14 Route15 Route19 Route20
 CinnabarIsland Route21_North Route21_South Route22 Route23""".split()
 
+# as ilhas SEVII, a ZONA SAFARI e a frente da LIGA (27/dez/2026)
+ILHAS = """BirthIsland_Exterior OneIsland OneIsland_KindleRoad OneIsland_TreasureBeach
+MtEmber_Exterior TwoIsland TwoIsland_CapeBrink ThreeIsland ThreeIsland_BondBridge ThreeIsland_Port
+FourIsland FiveIsland FiveIsland_Meadow FiveIsland_ResortGorgeous
+FiveIsland_WaterLabyrinth FiveIsland_MemorialPillar SixIsland SixIsland_WaterPath SixIsland_GreenPath
+SixIsland_OutcastIsland SixIsland_RuinValley SixIsland_PatternBush SevenIsland
+SevenIsland_SevaultCanyon_Entrance SevenIsland_SevaultCanyon SevenIsland_TanobyRuins
+SevenIsland_TrainerTower NavelRock_Exterior SafariZone_Center SafariZone_East SafariZone_North
+SafariZone_West IndigoPlateau_Exterior""".split()
+
 _LAY = None
 
 

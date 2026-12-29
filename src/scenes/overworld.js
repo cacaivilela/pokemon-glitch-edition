@@ -1,6 +1,7 @@
 // Cena do mundo. A geometria (desenho, colisão, grama, barrancos, portas e
 // conexões entre mapas) vem dos mapas originais do FireRed, carregados de
 // assets/maps/. Os diálogos, encontros e regras vêm de src/data/maps.js.
+import { desenharMundoCorrompido, estagioDoMundo, soluco, Corrompe, desenharCorrupcaoNoMapa, mapaNoDesenho, porcentoCorrompido } from "../systems/mundocorrompe.js";
 import { voltarDoEternamax } from "../systems/formas.js";
 import { DB } from "../data/index.js";
 import { fundoDe, superficieDe } from "../data/fundo-do-mar.js";
@@ -39,7 +40,7 @@ import { ligada as lutaLigada, podeLutar, podeLutarTreinador, comecar as comecar
 import { fundirSelvagem, fundirCom, especieSurpresa, ehBasico } from "../systems/modofusao.js";
 import { arvore3d, CAMADAS_NORMAL, CAMADAS_GRANDE } from "../core/arvore3d.js";
 import { url } from "../core/base.js";
-import { mapArt, mapArtInteira, mapArtVizinho, mapOverlay, adiantarDoMapa, estatuaArt, trainerArt , arvoresDoMapa, loadImage } from "../core/sprites.js";
+import { mapArt, mapArtInteira, mapArtVizinho, mapOverlay, adiantarDoMapa, estatuaArt, trainerArt , arvoresDoMapa, loadImage, gen4Ligado, trocarEstiloDosMapas } from "../core/sprites.js";
 
 // OBJETOS DESENHADOS À MÃO (`sprite: "desenho"` no NPC, `desenho` = o PNG):
 // o arquivo, quando chega (null carregando, false se não existe)
@@ -49,7 +50,12 @@ import { Input, Texto } from "../core/input.js";
 import { Audio2 } from "../core/audio.js";
 import { tocarGrito, onomatopeias } from "../systems/gritos.js";
 import { Save } from "../core/save.js";
+import { penaFaz2Meses } from "../data/momentos.js";
+import { alargar, emagrecer } from "../systems/gente.js";
+import { porFala } from "../systems/falas.js";
 import { Opcoes, FPS_OPCOES } from "../core/opcoes.js";
+import { paredeDoParque, desenharParqueChao, desenharParqueCima, pisarNoParque, atualizarParque, jogarVoltorb } from "../systems/parque.js";
+import { tipoComNome, tiposEmLinha } from "../core/simbolotipo.js";
 import { nivelSuave, nomeSuave, NIVEL_MAX } from "../core/suave.js";
 import { panel, drawText, cursor, bar, hpColor, fade, sinal, PAL, LINE_H, moeda, ESCALA_TELA } from "../core/gfx.js";
 import { Dialogue, FALA_VELOCIDADES } from "../systems/dialogue.js";
@@ -143,7 +149,6 @@ import { LeilaoScene } from "./leilao.js";
 import { temBarraca } from "../systems/leilao.js";
 import { vendaveis } from "../systems/venda.js";
 import { VENDA_TEXTO } from "../data/leilao.js";
-import { quemSou, desenharPokemon, pokesaveDoSprite, acompanharEvolucao, euSei, posicionarCacador, chegarCacador, cacadorNpc, andarCacador, cacadorPerdeu, cacadorPegou, cacadorTentaBola, NOITE, idDaNoite, fugirDormindo, fugitivoAmanheceu, correrTempo, centroMaisPerto, andarNaBola, CACADOR, esfriarRaiva, RAIVA, diaDoCacador, desafiarGinasio, curarNoCentro, campeaoSolta } from "../systems/pokesave.js";
 import { temVisor, explicado } from "../systems/glitchboost.js";
 import { podeAcampar, fator, buff, minutosDoBuff } from "../systems/acampamento.js";
 import { rivalNpc, gemeoNpc, quemEhOGemeo, montarTime } from "../systems/rival.js";
@@ -573,8 +578,7 @@ export class OverworldScene {
     this.ajeitarNaAgua();
     this.desencalhar();
     this.sairDaIlhaSemSaida();
-    ajustarRelogio(this.st.relogio || 0);       // o mundo pode estar adiantado (pokésave)
-    posicionarCacador(this.st, this);
+    ajustarRelogio(this.st.relogio || 0);       // o mundo pode estar adiantado
     this.snapCamera();
     this.game.music(this.map.music);
   }
@@ -610,7 +614,7 @@ export class OverworldScene {
   sairDaIlhaSemSaida() {
     const p = this.st.player, g = this.geo;
     if (!g || this.st.surfando || this.st.voando || this.st.noPreto || p.map === ZONA || this.map?.interior) return;
-    if (this.quemSabe("surfar") || this.quemSabe("voar") || euSei(this.st, "voar")) return;
+    if (this.quemSabe("surfar") || this.quemSabe("voar")) return;
     // NO SUBTERRÂNEO a saída é a escada / a PICARETA, que não é porta: lá ninguém está preso
     if (this.noSubterraneo()) return;
     // NO ESPAÇO (e na BASE ESPACIAL) a saída é o FOGUETE, não porta nem beirada
@@ -663,8 +667,6 @@ export class OverworldScene {
       this.game._adoptPending = null;
       this.game.adoptSave(motivo);
     }
-    this.conferirCacador();
-    if (this.st.pokesave && !this.st.cacador?.map) posicionarCacador(this.st, this);
     limparRecapturados(this.st);        // pegou de volta um que tinha soltado?
     if (this.rodarEvolucao()) return;   // quem subiu de nível evolui antes de tudo
     if (this.gigante?.mon) this.voltouDoGigante();
@@ -1641,12 +1643,16 @@ export class OverworldScene {
       // que o dado escreve (o adversário da vez de cada rank)
       .filter((n) => !(n.noite && !horaDoMundo().noite))
       .filter((n) => !n.mostrar || n.mostrar(this.st))
+      .filter((n) => !n.foraDoMapa)            // tirado no site falas.html (src/systems/gente.js)
       // o PROJETO FUSÃO (src/data/projeto-fusao.js): o capanga anda fundido e,
       // vencido, troca de boneco
       .map((n) => {
         if (n.spriteDerrotado) n.sprite = this.st.npcState[`${mapa}.${n.id}`]?.defeated ? n.spriteDerrotado : n.spriteFundido;
         if (n.hipnose) n.hipnotizado = !this.st.npcState[`${mapa}.${n.id}`]?.defeated;   // a espiral (desenharHipnose)
-        return n;
+        // 2 meses depois de vender a pena, o GORDO sai do buraco e pula na frente dele:
+        // o NPC passa a valer os dois tiles (o buraco e o da frente)
+        if (n.entala && n.presente?.item === "pena bonita") { if (penaFaz2Meses(this.st)) n.area = { w: 1, h: 2 }; else delete n.area; }
+        return porFala(n, mapa, this.st);      // a fala escrita no site falas.html (src/systems/falas.js)
       })
       // os MOTOQUEIROS da ILHA TRÊS somem depois de espantados. É por sprite e
       // não por `someComFlag` escrito no mapa porque esses NPCs vêm do decomp:
@@ -1683,8 +1689,6 @@ export class OverworldScene {
     extra.push(...this.descontroladasNpcs());   // de noite: as MEGAS DESCONTROLADAS
     const ash = this.ashNpc();                  // o CAMPEÃO SECRETO, em PALLET
     if (ash) extra.push(ash);
-    const caca = cacadorNpc(this.st);      // POKÉSAVE: o treinador que te caça
-    if (caca) extra.push(caca);
     if (this.st.mission && this.st.player.map === "glitchdim") {
       extra.push({ id: "portal", x: 22, y: 30, sprite: "portal", portal: true, dir: "down" });
       (this.st.dimLoot || []).forEach((b, i) => {
@@ -2426,6 +2430,7 @@ export class OverworldScene {
       if (!FAR_RAPIDO && this.geo && distFora(this.geo, x, y) > 0 && farTile(this.st.player.map, this.geo, x, y)?.solido) return true;
       return !!this.npcAt(x, y);
     }
+    if (paredeDoParque(this, x, y)) return true;
     const t = this.tagAt(x, y);
     // o GELO dá pra pisar (escorrega — ver `andarLivre`)
     if (t === DB.TAG.ICE) return !!this.obstaculoEm(x, y) || !!this.npcAt(x, y);
@@ -2472,10 +2477,9 @@ export class OverworldScene {
     // EM BRAGLITCH golpe de campo não funciona: quem resolve é a MONTARIA, e
     // quem chama ela é o PANDEIRO DA TERRA daquela ação (src/data/braglitch.js)
     if (this.geo?.braglitch) return this.montariaNaEquipe(golpe);
-    // num POKÉSAVE o que você é conta: de VOADOR voa, de ÁGUA nada (euSei).
     // EM KANTO vale os dois: quem sabe o golpe, ou a montaria de Braglitch que
     // veio de barco com você — o golpe tem a vez, a montaria é o reserva.
-    return this.st.party.find((m) => m.hp > 0 && m.moves.some((mv) => mv.id === golpe)) || euSei(this.st, golpe)
+    return this.st.party.find((m) => m.hp > 0 && m.moves.some((mv) => mv.id === golpe))
       || this.montariaNaEquipe(golpe);
   }
 
@@ -2760,6 +2764,10 @@ export class OverworldScene {
     if (this.zygCena && this.andarZygarde(dt)) return;
     if (this.cenaMiniors) return void this.andarMiniors(dt);
     Glitch.level = this.st.corruption;
+    // O MUNDO APODRECENDO COM A HISTÓRIA (uma insígnia = mais podre; src/systems/mundocorrompe.js)
+    Corrompe.estagio = estagioDoMundo(this.st, this.st.player.map);
+    Glitch.historia = Corrompe.estagio;
+    { const s = soluco(dt); if (s) Glitch.hit(s, true); }
     // BRAGLITCH VIROU GLITCH (`flags.bragGlitch`): lá a tela suja como a de
     // Kanto quebrado. Voltando pra Kanto, o `forced` sai das fontes de lá.
     // (vencido o MISSINGNO de lá, Braglitch se acalma: a tela volta a ficar limpa)
@@ -2801,8 +2809,6 @@ export class OverworldScene {
     }
     Online.mandaPos(dt, this.st, !!this.move);
     this.updateWander(dt);
-    ajustarRelogio(correrTempo(this.st, dt));   // o fugitivo faz o tempo correr
-    this.updateCacador(dt);
     this.updateDistorcao();
     this.updateSelvagens(dt);
     // A VIDA VOLTA ANDANDO, devagar, e só quando ninguém está te caçando. Sem
@@ -2838,6 +2844,7 @@ export class OverworldScene {
     }
     if (this.dlg.update(dt)) return;
     if (this.menu) return this.updateMenu(dt);
+    if (atualizarParque(this, dt)) return;     // descendo o TOBOGÃ
 
     if (this.move) {
       this.sub = { x: 0, y: 0 };               // passo de grade (pulo, empurrão, voo): sai do meio do tile
@@ -2862,9 +2869,6 @@ export class OverworldScene {
     if (this.avisarRoupasNovas()) return;       // venceu um líder: a ROUPA dele (src/data/roupas.js)
     if (this.cenaBill) return this.andarCenaBill(dt);   // o BILL voltando a ser gente
     if (Input.consume("b")) return this.openMenu();
-    // NA BOLA (capturado): quem anda é o dono, e ele anda sozinho, caçando.
-    // Você só olha — e abre o menu pra sair.
-    if (this.st.capturado?.naBola) return this.andarDentroDaBola(dt);
     if (Input.consume("a")) return this.interact();
     if (Input.consume("ceu")) return this.olharOCeu();
 
@@ -2896,6 +2900,7 @@ export class OverworldScene {
   /** Chegou num tile novo (passo de grade ou andando livre): conta o passo e
    *  faz o que o chão faz (porta, mato, selvagem...). */
   chegouNoTile() {
+    if (pisarNoParque(this)) return;           // o PARQUE DAS POKÉBOLAS (src/systems/parque.js)
     // a ESCADA do SUBTERRÂNEO: pisou, pergunta se sobe
     const p0 = this.st.player;
     if (this.noSubterraneo() && this.geo?.escadas?.some((e) => e.x === p0.x && e.y === p0.y)) {
@@ -3598,7 +3603,7 @@ export class OverworldScene {
    *  em dx,dy). A altura dos olhos sai do topo do desenho (o passo sobe e
    *  desce um pixel) */
   visorNaCara(ctx, img, dx, dy) {
-    if (!this.st.flags?.visorNaCara || this.st.pokesave) return;
+    if (!this.st.flags?.visorNaCara) return;
     const top = topoDoQuadro(img);
     if (top < 0) return;
     const dir = this.st.player.dir;
@@ -3918,7 +3923,7 @@ export class OverworldScene {
       if (conn) return this.useConnection(conn, dir);
     }
 
-    // VOANDO (o pokésave de VOADOR): por cima de árvore, casa, água, barranco,
+    // VOANDO (montado): por cima de árvore, casa, água, barranco,
     // gente e bicho — só a borda do mapa segura. Porta não entra: ninguém
     // entra numa casa pelo ar; pra isso pousa.
     if (this.st.voando) {
@@ -3982,12 +3987,6 @@ export class OverworldScene {
       ]);
     }
     if (this.st.voando) return;              // no ar, o chão não te alcança
-    if (this.st.capturado?.naBola) {         // na bola, quem chegou foi o dono
-      // ...e se ele estava indo pra porta, ele entra (sai) por ela
-      const cap = this.st.capturado, w = this.warpAt(p.x, p.y);
-      if (cap.rumo?.porta && w?.to) { cap.rumo = null; return this.useWarp(w); }
-      return;
-    }
     const warp = this.warpAt(p.x, p.y);
     if (warp && !this.justWarped) return this.useWarp(warp);
     if (!warp) this.justWarped = false;
@@ -4338,8 +4337,7 @@ export class OverworldScene {
    *  todo mundo, ninguém segue — e a tela fica dizendo isso sem uma linha de
    *  texto. */
   quemSegue() {
-    // num POKÉSAVE o Pokémon que você é não te segue — ele é você
-    return this.st.party?.find((m) => m.hp > 0 && !m.eu) || null;
+    return this.st.party?.find((m) => m.hp > 0) || null;
   }
 
   /** FALAR COM O COMPANHEIRO (src/data/companheiro.js), como em HGSS: ele
@@ -4699,8 +4697,6 @@ export class OverworldScene {
       }
     }
     if (!w.to) {
-      const cap = this.st.capturado;
-      if (cap?.dormindo?.mapa === fromMap) return void this.dlg.say(NOITE.escada.replace("{TREINADOR}", cap.nome));
       if (this.map.paintball?.includes(`${w.x},${w.y}`)) return void this.entrarPaintball();
       const msg = this.map.lockedWarps?.[`${w.x},${w.y}`];
       return void this.dlg.say(msg || "A PORTA ESTÁ TRANCADA.");
@@ -4761,7 +4757,6 @@ export class OverworldScene {
       }
     }
     this.justWarped = true;
-    this.veioDe = OPPOSITE[dir];                     // o caçador entra por aqui
     const atravessa = () => {
       if (dir === "up") { p.y = dest.h - 1; p.x = p.x - conn.offset; }
       else if (dir === "down") { p.y = 0; p.x = p.x - conn.offset; }
@@ -4930,12 +4925,6 @@ export class OverworldScene {
     return !(x === this.st.player.x && y === this.st.player.y);
   }
 
-  /** Voltou de uma batalha com o caçador e ele perdeu: some por um tempo. */
-  conferirCacador() {
-    const key = `${this.st.player.map}.cacador`;
-    if (this.st.npcState[key]?.defeated) { delete this.st.npcState[key]; cacadorPerdeu(this.st); }
-  }
-
   afterTravel() {
     // a CASA DO BILL: voltou depois de resolver o último? ele virou outro Pokémon
     // (src/data/bill-casos.js — um por visita, na ordem)
@@ -4975,17 +4964,6 @@ export class OverworldScene {
     }
     this.profsFica = null;            // quem veio de visita foi embora
     this.conferirPandeiros();
-    // CAPTURADO: saiu do Centro enquanto ele dorme lá em cima — isso é fugir
-    const cap = this.st.capturado;
-    if (cap?.dormindo && this.st.player.map !== cap.dormindo.mapa) {
-      const nome = cap.nome;
-      Glitch.hit(1); Audio2.glitch();
-      fugirDormindo(this.st);
-      this.compa = null;
-      this.dlg.say(NOITE.fugiu.map((t) => t.replace("{TREINADOR}", nome)));
-    }
-    posicionarCacador(this.st, this, { deOnde: this.veioDe });   // POKÉSAVE: o caçador vem atrás
-    this.veioDe = null;
     // OS SELVAGENS À VISTA FICAM NO MAPA DE ONDE SÃO. A lista guarda posição
     // no mapa de agora, então trocar de mapa com ela cheia trazia os bichos
     // junto, nas mesmas coordenadas: atravessar a cerca de PALLET pra ROTA 21
@@ -5081,6 +5059,7 @@ export class OverworldScene {
     if (this.luta?.treinador) return;            // já tem um treinador lutando no mapa
     // o retrato de batalha tem o mesmo nome do sprite de overworld do NPC
     const trainer = { sprite: npc.sprite, ...npc.trainer };
+    if (npc.aparencia) trainer.sprite = npc.aparencia.startsWith("mon:") ? null : npc.aparencia;   // trocado no site: o retrato também
     // time com FUSÃO ("FUSAO:a+b", a tripla) ou o INICIAL do AZUL: montado na hora
     if ((trainer.party || []).some((p) => p.id === "INICIAL" || String(p.id).startsWith("FUSAO:"))) {
       trainer.party = montarTime(this.st, { time: trainer.party });
@@ -5104,100 +5083,6 @@ export class OverworldScene {
       : this.game.scenes.push(new BattleScene(), { trainer, npcKey: key })));
   }
 
-  /** O CAÇADOR do pokésave vem andando; quando encosta, ataca sem perguntar. */
-  /** CAPTURADO, DE NOITE: o dono te leva pro Centro mais perto e sobe pra
-   *  dormir. Você fica embaixo até ele descer — ou sai, e isso é fugir. */
-  noiteDoDono() {
-    const cap = this.st.capturado;
-    if (!cap || this.fx || this.menu || this.dlg.active || this.move) return;
-    const fill = (t) => t.replace("{TREINADOR}", cap.nome);
-    const hora = horaDoMundo();
-    // ele está dormindo e amanheceu: desce, e nada mais acontece
-    if (cap.dormindo && !hora.noite) {
-      cap.dormindo = null;
-      cap.acordouEm = Date.now();
-      return void this.dlg.say(NOITE.acordou.map(fill));
-    }
-    if (cap.dormindo || !hora.noite) return;
-    const noite = idDaNoite();
-    if (cap.dormiuNoite === noite) return;       // já dormiu (e acordou) nesta noite
-    // com o tempo a 60x a noite chega a cada 30 segundos — e ninguém aguenta
-    // ser levado pro Centro a cada 30 segundos. Ele só dorme de novo depois
-    // de `entreSonos` minutos de relógio de parede.
-    if (cap.acordouEm && Date.now() - cap.acordouEm < CACADOR.entreSonos * 60000) return;
-    cap.dormiuNoite = noite;
-    const centro = centroMaisPerto(this.st);
-    cap.dormindo = { mapa: centro, noite };
-    this.transition(() => {
-      const sp = DB.MAPS[centro]?.spawn || { x: 7, y: 8, dir: "up" };
-      Object.assign(this.st.player, { map: centro, x: sp.x, y: sp.y, dir: "up" });
-      this.st.surfando = null; this.st.voando = false; this.st.montaria = null;
-      this.compa = null;
-      this.afterTravel();
-      this.game.autosave?.(true);
-      this.dlg.say(NOITE.dormiu.map(fill));
-    });
-  }
-
-  updateCacador(dt) {
-    if (!this.st.pokesave || this.fx || this.menu || this.dlg.active) return;
-    // a carreira dele anda um dia de cada vez (treino, captura, ginásio)
-    diaDoCacador(this.st);                          // a carreira anda em silêncio
-    if (this.st.capturado && campeaoSolta(this.st)) {   // campeão: ele te solta
-      Glitch.hit(1); Audio2.heal();
-      this.compa = null;
-      this.game.autosave?.(true);
-      return void this.dlg.say([`${this.st.cacador.nome} VENCEU A LIGA POKÉMON. É O NOVO CAMPEÃO.`,
-        "ELE ABRIU A BOLA E DISSE: \"VAI. VOCÊ JÁ FEZ O QUE TINHA QUE FAZER.\"", "VOCÊ ESTÁ LIVRE. DE VEZ."]);
-    }
-    if (this.st.capturado) {
-      // a raiva esfria com o tempo; quando desce um degrau, ele mostra
-      esfriarRaiva(this.st, dt);                      // a raiva esfria em silêncio
-      return this.noiteDoDono();
-    }
-    // amanheceu depois da fuga: ele percebe, e vem — de longe, sem folga, furioso
-    if (fugitivoAmanheceu(this.st)) {
-      Glitch.hit(2); Audio2.glitch();
-      posicionarCacador(this.st, this, { atraso: 3 });
-      return void this.dlg.say(NOITE.percebeu.map((t) => t.replace("{TREINADOR}", this.st.cacador.nome)));
-    }
-    chegarCacador(this.st, this);                    // deu a hora de ele entrar?
-    if (this.move) return;
-    const alvo = andarCacador(this.st, this, dt, this.selvagens);
-    if (!alvo) return;
-    if (alvo !== "voce") {                           // pegou um selvagem
-      this.selvagens = this.selvagens.filter((o) => o !== alvo);
-      cacadorPegou(this.st, alvo);
-      Audio2.tone(880, 0.06); Audio2.tone(1175, 0.1);
-      return;
-    }
-    const npc = cacadorNpc(this.st);
-    if (!npc || !this.st.party.some((m) => m.hp > 0)) return;
-    const key = `${this.st.player.map}.cacador`;
-    delete this.st.npcState[key];
-    this.st.player.dir = OPPOSITE[npc.dir];
-    Audio2.tone(988, 0.07); Audio2.tone(1319, 0.12);
-    // primeiro a bola — e VOCÊ decide: entra, ou resiste. Resistindo, a bola
-    // ainda pode te segurar (quanto mais ferido, mais); se não segura, ele luta.
-    const nome = npc.trainer.name;
-    const capturado = () => {
-      Glitch.hit(1.5); Audio2.glitch();
-      this.compa = null;
-      this.game.autosave?.(true);
-      this.dlg.say([`VOCÊ FOI CAPTURADO POR ${nome}!`,
-        "AGORA VOCÊ É O POKÉMON DE ALGUÉM. NA BATALHA, QUEM MANDA É ELE.",
-        "MAS NINGUÉM É OBRIGADO A OBEDECER."]);
-    };
-    this.dlg.say([npc.lines[0], `${nome} JOGOU UMA POKÉ BOLA EM VOCÊ!`], () => {
-      this.dlg.ask("A BOLA ESTÁ ABERTA NA SUA FRENTE.", ["ENTRAR", "RESISTIR"], (i) => {
-        if (i === 0) { cacadorTentaBola(this.st, true); return capturado(); }
-        if (cacadorTentaBola(this.st)) return capturado();
-        Audio2.bump();
-        this.dlg.say(["VOCÊ ESCAPOU DA BOLA!", npc.lines[1]], () => this.startTrainerBattle(npc, key));
-      });
-    });
-  }
-
   updateWander(dt) {
     this.wanderT += dt;
     if (this.wanderT < 1.8) return;
@@ -5216,7 +5101,7 @@ export class OverworldScene {
     const [dx, dy] = DIRS[p.dir];
 
     // O COMPANHEIRO: virado pra ele, o A é com ele (src/data/companheiro.js)
-    if (this.compa && this.compa.x === f.x && this.compa.y === f.y && !this.st.capturado) {
+    if (this.compa && this.compa.x === f.x && this.compa.y === f.y) {
       const mon = this.quemSegue();
       if (mon && !this.st.surfando && !this.st.voando) return this.falarComCompanheiro(mon);
     }
@@ -5402,6 +5287,7 @@ export class OverworldScene {
     if (npc.irBaseEspacial || npc.voltaBaseEspacial) return this.irBaseEspacial(npc);
     if (npc.fabricaChefe) return this.lutarNaFabrica(npc);   // a FÁBRICA DE POKÉBOLAS (src/data/fabrica.js)
     if (npc.fabricaDono) return this.menuDaFabrica(npc);
+    if (npc.jogoVoltorb) return jogarVoltorb(this);          // o PARQUE DAS POKÉBOLAS
     if (npc.foguete) return this.pegarFoguete(npc);         // o ESPAÇO (src/data/espaco.js)
     if (npc.helicoptero) return this.pegarHelicoptero(npc);
     if (npc.arvoreOca) return this.entrarNaArvore();
@@ -5606,7 +5492,47 @@ export class OverworldScene {
     }
     const lines = state.defeated || state.talked ? npc.afterLines || npc.lines : npc.lines;
     state.talked = true;
+    // o GORDO da ESTRADA DA VITÓRIA (ideia do CAIO): acabou de falar, o chão quebra
+    // e ele ENTALA no buraco pra sempre (botão "Entalar" do site falas.html)
+    const cair = () => {
+      if (!npc.entala || state.entalado) return;
+      state.entalado = true;
+      npc.quedaT = performance.now();
+      npc.dir = "down";
+      Audio2.baque();
+      this.game.autosave?.(true);
+    };
+    // quem entala cai primeiro; o PRESENTE sai na conversa seguinte, já do buraco
+    if (npc.entala && !state.entalado) return void this.dlg.say(lines, cair);
+    if (npc.presente && !state.presenteDado) {
+      const fala = [].concat(npc.presente.fala || []).filter((t) => String(t).trim());
+      return void this.dlg.say([...[].concat(lines), ...fala], () => this.darPresente(npc.presente, state));
+    }
     this.dlg.say(lines);
+  }
+
+  /** O PRESENTE de um personagem (montado no site falas.html), uma vez só: um
+   *  item ou um Pokémon. O shiny segue a regra das cores: antes da missão do
+   *  PIKACHU SHINY, vem da cor normal. */
+  darPresente(p, state) {
+    const st = this.st, msgs = [];
+    if (p.mon) {
+      if (!DB.SPECIES[p.mon]) return;
+      const mon = createMon(p.mon, p.lvl || 5, { shiny: !!p.shiny && shiniesLiberados(st) });
+      const cabe = st.party.length < 6;
+      (cabe ? st.party : st.box).push(mon);
+      st.seen[mon.species] = true;
+      st.caught[mon.species] = true;
+      msgs.push(`VOCÊ RECEBEU ${mon.nickname}!`, cabe ? `${mon.nickname} ENTROU NA SUA EQUIPE.` : `${mon.nickname} FOI PRO BOX: SUA EQUIPE ESTÁ CHEIA.`);
+    } else {
+      const qty = p.qty || 1;
+      st.items[p.item] = Math.min(999, (st.items[p.item] || 0) + qty);
+      msgs.push(`VOCÊ RECEBEU ${qty} ${String(p.item).toUpperCase()}!`);
+    }
+    state.presenteDado = true;
+    Audio2.heal();
+    this.game.autosave?.(true);
+    this.dlg.say(msgs);
   }
 
   /** AS TIRINHAS DO VÍTOR (src/data/amigos.js, src/scenes/tirinha.js): ele
@@ -6882,7 +6808,7 @@ export class OverworldScene {
    *  céu (`noCeu`), muito mais fácil. Devolve true quando ele começou a passar. */
   talvezGigante(olhandoPraCima = false) {
     const st = this.st;
-    if (this.gigante || this.menu || this.fx || st.capturado?.naBola || st.voando) return false;
+    if (this.gigante || this.menu || this.fx || st.voando) return false;
     if (st.player.map === "glitchdim" || !temCeu(this.map) || !st.party.some((m) => m.hp > 0)) return false;
     const id = gigantePraPassar(st, olhandoPraCima);
     if (!id) return false;
@@ -6933,7 +6859,7 @@ export class OverworldScene {
     const st = this.st, T = DB.STORY.gigantes;
     this.menu = null;
     if (this.gigante) return;
-    if (st.player.map === "glitchdim" || !temCeu(this.map) || st.capturado?.naBola || st.voando) {
+    if (st.player.map === "glitchdim" || !temCeu(this.map) || st.voando) {
       Audio2.cancel();
       return void this.dlg.say(T.semCeu);
     }
@@ -9809,7 +9735,7 @@ export class OverworldScene {
    *  mapa. Com um Pokémon de FOGO na equipe, ela dá o guia — uma vez. */
   falarGuiaDoVoid(state) {
     const G = DB.GUIA_VOID;
-    const fogo = this.st.party.find((m) => !m.eu && (m.types || DB.SPECIES[m.species]?.types || []).includes("FOGO"));
+    const fogo = this.st.party.find((m) => (m.types || DB.SPECIES[m.species]?.types || []).includes("FOGO"));
     if (state.deuGuia) {
       return void this.dlg.say(fogo ? G.depois.replace("{MON}", fogo.nickname) : G.depoisSemNome);
     }
@@ -9982,17 +9908,14 @@ export class OverworldScene {
     // que oferece o que não funciona é menu que mente.
     if (podeAcampar(this.st, this.map).ok) base.push("ACAMPAR");
     if (this.geo?.braglitch && DB.MAPA_REGIAO) base.push("MAPA");   // o mapa do Brasil (Braglitch)
+    else if (regiaoDoMapa(this.st.player.map) === "kanto") base.push("MAPA");   // o de Kanto (mostra a corrupção)
     if (diario(this.st).length) base.push(DB.MISSAO_TEXTO.titulo);   // só depois do primeiro pedido
     base.push(DB.STORY.fusao.atualizar);   // baixa as fusões publicadas no mundo
-    // VOAR LIVRE é do pokésave de VOADOR: levanta e fica no ar até pousar. Pra
-    // quem tem um Pokémon que sabe VOAR, continua sendo a lista de cidades.
-    if (this.st.capturado) base.push(this.st.capturado.naBola ? "SAIR DA BOLA" : "FICAR NA BOLA");
     // O FUNDO DO MAR: surfando, dá pra MERGULHAR (em qualquer água); lá embaixo, SUBIR
     if (this.map?.submerso) base.push("SUBIR");
     else if (this.st.surfando && DB.KANTO[fundoDe(this.st.player.map)]) base.push("MERGULHAR");
     if (this.map?.submerso) { /* lá embaixo não se voa */ }
     else if (this.st.voando) base.push("POUSAR");
-    else if (euSei(this.st, "voar") && !this.st.capturado?.naBola) base.push("LEVANTAR VOO");
     else if (this.quemSabe("voar")) base.push("VOAR", "VOAR LIVRE");   // VOAR LIVRE: montado nele
     else if (this.quemMonta().length) base.push("VOAR LIVRE");          // o GYARADOS voa sem saber VOAR
     if (DB.ONLINE?.ativo) base.push("ONLINE");
@@ -10016,83 +9939,8 @@ export class OverworldScene {
       .filter((x) => !x.unico || !(this.st.items?.[x.item] > 0));
   }
 
-  /** FICAR NA BOLA: você entra, e o dono te carrega. Ele anda sozinho pelo
-   *  mapa caçando bicho (é o que ele faz), você descansa lá dentro (a vida
-   *  volta devagar) e vê tudo por um vidro vermelho. Ninguém te encosta. */
-  entrarNaBola() {
-    const cap = this.st.capturado;
-    if (!cap || cap.naBola) return;
-    cap.naBola = true;
-    this.st.voando = false; this.st.montaria = null; this.st.surfando = null;
-    this.compa = null;
-    Audio2.tone(660, 0.06); Audio2.tone(440, 0.1);
-    this.dlg.say([`VOCÊ ENTROU NA BOLA. ${cap.nome} PRENDEU ELA NO CINTO.`, "LÁ DENTRO É VERMELHO, E TUDO BALANÇA."]);
-    this.game.autosave?.();
-  }
-
-  sairDaBola() {
-    const cap = this.st.capturado;
-    if (!cap?.naBola) return;
-    // só sai em chão em que dá pra ficar de pé (ele te solta ao lado)
-    const p = this.st.player;
-    const t = this.tagAt(p.x, p.y);
-    if (!(t === DB.TAG.FREE || t === DB.TAG.GRASS)) return void this.dlg.say("AQUI NÃO DÁ PRA SAIR.");
-    cap.naBola = false;
-    this.compa = null;
-    Audio2.tone(440, 0.06); Audio2.tone(660, 0.1);
-    this.dlg.say(`${cap.nome} ABRIU A BOLA. VOCÊ SAIU.`);
-    this.game.autosave?.();
-  }
-
-  /** quanto dura um passo do dono (o mesmo do seu andar) */
-  passoDoDono() { return passo(WALK); }
-
-  /** O dono andando com você no cinto: ele vai atrás do selvagem mais perto,
-   *  pega, e segue pro próximo. Quando não tem nenhum, fica parado esperando
-   *  nascer. Você descansa. */
-  andarDentroDaBola(dt) {
-    const eu = quemSou(this.st);
-    if (eu && eu.hp < eu.maxHp) eu.hp = Math.min(eu.maxHp, eu.hp + eu.maxHp * 0.02 * dt);
-    // chegou no Centro com você fraco: a cura
-    if (!this.move && curarNoCentro(this.st)) {
-      Audio2.heal();
-      return void this.dlg.say(`${this.st.capturado.nome} PEDIU PRA SRTA. JOY CUIDAR DE TODO MUNDO. VOCÊ ESTÁ CURADO.`);
-    }
-    // entrou no ginásio da vez: o desafio (você ouve de dentro da bola)
-    const desafio = !this.move && desafiarGinasio(this.st);
-    if (desafio) {
-      Audio2.tone(988, 0.07); Audio2.tone(1319, 0.12);
-      this.game.autosave?.();
-      return void this.dlg.say(desafio, () => Audio2.heal());
-    }
-    const pego = andarNaBola(this.st, this, dt, this.selvagens);
-    if (pego) {
-      // ele te manda pra briga: é uma batalha selvagem, você na frente e ele
-      // dando as ordens — e é ele quem joga a bola quando o bicho fraqueja
-      const eu = quemSou(this.st);
-      if (eu && eu.hp > 0 && !this.fx) {
-        return this.encontrarSelvagem(pego);
-      }
-      // sem você de pé, ele pega no braço, como antes
-      this.selvagens = this.selvagens.filter((o) => o !== pego);
-      Audio2.tone(880, 0.06); Audio2.tone(1175, 0.1);
-      cacadorPegou(this.st, pego);
-    }
-    this.snapCamera();
-  }
-
-  /** VOAR LIVRE (pokésave de VOADOR): sobe e fica no ar. */
-  levantarVoo() {
-    if (this.map.interior) return void this.dlg.say("AQUI DENTRO NÃO DÁ PRA LEVANTAR VOO.");
-    this.st.voando = true;
-    this.st.surfando = null;
-    Audio2.tone(523, 0.06); Audio2.tone(784, 0.1);
-    this.selvagens = [];
-    this.game.autosave?.();
-  }
-
   /** A MONTARIA VOADORA: quem da equipe sabe VOAR te leva nas costas, por cima
-   *  de tudo, até você POUSAR (o mesmo voo do pokésave de VOADOR). Os que têm
+   *  de tudo, até você POUSAR. Os que têm
    *  modelo (src/core/gigante3d.js, MONTARIAS_3D) voam em 3D. */
   /** Quem pode te levar voando: quem sabe VOAR e quem voa sem o golpe (o
    *  GYARADOS, src/core/gigante3d.js `voaSemGolpe`). Em Braglitch só a montaria. */
@@ -10164,6 +10012,8 @@ export class OverworldScene {
     Audio2.heal();
     const lista = vendaveis(this.st);
     this.menu = lista.length ? { type: "venda", index: 0, lista } : null;
+    // o GORDO da pena: 2 meses depois da venda ele aparece magrinho (src/data/momentos.js)
+    if (item === "pena bonita") this.st.flags.penaVendidaEm ||= Date.now();
     const msg = VENDA_TEXTO.vendeu.replace("{N}", n).replace("{ITEM}", item.toUpperCase()).replace("{TOTAL}", moeda(total));
     this.dlg.say(item === "troféu de pallet" ? [VENDA_TEXTO.trofeu, msg] : msg);
     this.game.autosave?.(true);
@@ -11514,12 +11364,9 @@ export class OverworldScene {
         Audio2.select();
         const pick = items[m.index];
         if (pick === "VOAR") { this.menu = null; return void this.abrirVoo(); }
-        if (pick === "LEVANTAR VOO") { this.menu = null; return void this.levantarVoo(); }
         if (pick === "VOAR LIVRE") { this.menu = null; return void this.montar(); }
         if (pick === "MERGULHAR") { this.menu = null; return void this.mergulhar(); }
         if (pick === "SUBIR") { this.menu = null; return void this.subir(); }
-        if (pick === "FICAR NA BOLA") { this.menu = null; return void this.entrarNaBola(); }
-        if (pick === "SAIR DA BOLA") { this.menu = null; return void this.sairDaBola(); }
         if (pick === "POUSAR") { this.menu = null; return void this.pousar(); }
         if (pick === "ACAMPAR") {
           this.menu = null;
@@ -11540,7 +11387,7 @@ export class OverworldScene {
         }
         else if (pick === "MOCHILA") { this.menu = { type: "bag", index: 0 }; adiantarItens(Object.keys(this.st.items)); }
         else if (pick === "INSÍGNIAS") this.menu = { type: "badges", index: 0 };
-        else if (pick === "MAPA") this.menu = { type: "mapaRegiao", sel: this.ondeNoMapa() };
+        else if (pick === "MAPA") this.menu = this.geo?.braglitch ? { type: "mapaRegiao", sel: this.ondeNoMapa() } : { type: "mapaKanto" };
         else if (pick === DB.MISSAO_TEXTO.titulo) this.menu = { type: "missoes", index: 0, top: 0 };
         else if (pick === DB.STORY.fusao.atualizar) { this.menu = null; return void this.baixarDoMundo(); }
         else if (pick === "SALVAR") {
@@ -11734,6 +11581,8 @@ export class OverworldScene {
           this.menu = { type: "useItem", index: 0, item, qty: 1 };
           return;
         }
+        // a PENA BONITA do GORDO ENTALADO: não faz nada, é só bonita
+        if (item === "pena bonita" && owned > 0) { Audio2.select(); return void this.dlg.say("UMA PENA BONITA. ELA PESA 3 MILIGRAMAS."); }
         const usable = (item === "doce raro" || (cura && typeof cura.hp === "number")) && owned > 0 && this.st.party.length;
         if (usable) {
           Audio2.select();
@@ -12134,6 +11983,13 @@ export class OverworldScene {
       if (Input.consume("a")) { Audio2.select(); this.formaDoPresente(m.lista[m.index]); }
       return;
     }
+    if (m.type === "mapaKanto") {
+      if (Input.consume("b") || Input.consume("a")) {
+        this.menu = { type: "main", index: this.itensMenu().indexOf("MAPA") };
+        Audio2.cancel();
+      }
+      return;
+    }
     if (m.type === "mapaRegiao") {
       if (Input.consume("b") || Input.consume("a")) {
         this.menu = { type: "main", index: this.itensMenu().indexOf("MAPA") };
@@ -12148,7 +12004,7 @@ export class OverworldScene {
     }
     if (m.type === "optsFala") return this.menuFala(m);
     if (m.type === "opts") {
-      const n = 15;
+      const n = 16;
       if (Input.consume("up")) m.index = (m.index + n - 1) % n;
       if (Input.consume("down")) m.index = (m.index + 1) % n;
       if (Input.consume("b")) {
@@ -12172,6 +12028,7 @@ export class OverworldScene {
       // FPS: de 30 a 2.000 (o laço do src/main.js lê a opção)
       const mudaFps = (d) => { const L = FPS_OPCOES, i = Math.max(0, L.indexOf(Opcoes.get("fps") || 60)); Opcoes.set("fps", L[(i + d + L.length) % L.length]); };
       if (lado && m.index === 13) { mudaFps(lado); Audio2.blip(); }
+      if (lado && m.index === 14) { trocarEstiloDosMapas(); Audio2.blip(); }
       if (Input.consume("a")) {
         Audio2.select();
         if (m.index === 0) Glitch.scanlines = !Glitch.scanlines;
@@ -12194,6 +12051,7 @@ export class OverworldScene {
         // MODO FUSÃO (src/data/modo-fusao): todo selvagem nasce fundido
         else if (m.index === 12) this.st.flags.modoFusao = !this.st.flags.modoFusao;
         else if (m.index === 13) mudaFps(1);
+        else if (m.index === 14) trocarEstiloDosMapas();
         else { Save.clear(); this.menu = null; this.dlg.say("SAVE APAGADO. RECARREGUE A PÁGINA."); }
       }
     }
@@ -12275,6 +12133,7 @@ export class OverworldScene {
       if (this.map?.ligaBrag) desenharLigaBrag(this, ctx, cx, cy);
       if (this.map?.ligaVoid) desenharLigaVoid(this, ctx, cx, cy);
       if (this.map?.arvoreOca) desenharArvore(this, ctx, cx, cy);
+      desenharParqueChao(this, ctx, art, cx, cy);
 
       // o que abriu durante o jogo (barreira, portas do quiz) some do desenho:
       // cada tile aberto é coberto por um tile de chão limpo do próprio mapa
@@ -12306,6 +12165,10 @@ export class OverworldScene {
                                    : entradasDoMapa(this.st, this.st.player.map);
       for (const v of vaos) desenharVao(ctx, v.x * TILE - cx, v.y * TILE - cy, relogio);
       this.desenharPredioNoPreto(ctx, cx, cy);
+      // os pedaços PODRES do mapa (a história corrompendo o mundo)
+      Corrompe.estagio = estagioDoMundo(this.st, this.st.player.map);
+      Corrompe.estagio = estagioDoMundo(this.st, this.st.player.map);
+      if (!iso) desenharMundoCorrompido(ctx, this.st, this.st.player.map, art, this.geo, cx, cy, W, H);
 
     });
 
@@ -12360,12 +12223,7 @@ export class OverworldScene {
       const ax = c.de.x + (c.x - c.de.x) * kc, ay = c.de.y + (c.y - c.de.y) * kc;
       return { x: ax, ax, ay, d: ax + ay, dir: c.dir || "down" };
     };
-    // (dormindo ele está lá em cima: ninguém te segue até de manhã)
-    if (this.st.capturado && !this.st.capturado.naBola && !this.st.capturado.dormindo
-        && this.compa && !this.st.surfando && !this.st.voando) {
-      // CAPTURADO: quem te segue é o seu dono, com a bola na mão
-      actors.push({ ...ondeCompa(), y: this.compa.y, draw: (c = ctx) => this.drawDono(c, cx, cy) });
-    } else if (segue && this.compa && !this.st.surfando && !(this.gigante?.visita && segue.species === this.gigante.id)
+    if (segue && this.compa && !this.st.surfando && !(this.gigante?.visita && segue.species === this.gigante.id)
                && !(this.st.voando && segue.species === this.st.montaria)) {
       // na ordem de quem está mais embaixo na tela: andando livre ele fica entre os tiles
       const oc = ondeCompa();
@@ -12493,6 +12351,7 @@ export class OverworldScene {
     // mais alto que isso (o ETERNATUS) passa por cima das fileiras de trás
     else actors.sort((a, b) => a.y - b.y).forEach((a) => { overAte(Math.round(a.y) - 2); a.draw(); });
 
+    if (!iso) desenharParqueCima(this, ctx, cx, cy);
     this.drawCaboDoBondinho(ctx, cx, cy, iso);
     overAte(fimOver);
     if (noAr) this.drawPlayer(ctx, px - cx, py - cy);
@@ -12594,12 +12453,6 @@ export class OverworldScene {
     if (Online.aviso) this.drawAvisoOnline(ctx);
     this.drawSinal(ctx);
 
-    if (this.st.capturado?.naBola) {
-      // o vidro da bola: vermelho em cima, branco embaixo, e a fresta no meio
-      ctx.fillStyle = "rgba(220,40,40,.22)"; ctx.fillRect(0, 0, W, H / 2);
-      ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(0, H / 2, W, H / 2);
-      ctx.fillStyle = "rgba(30,30,40,.5)"; ctx.fillRect(0, H / 2 - 2, W, 4);
-    }
     this.drawVida(ctx);
     this.drawCoordenadas(ctx);
     // o HUD dos DLCs (o medidor da SHINY ZONE): por cima do mapa, por baixo
@@ -12838,6 +12691,29 @@ export class OverworldScene {
       if (n < nota) { nota = n; melhor = id; }
     }
     return melhor;
+  }
+
+  /** O MAPA DE KANTO, com a CORRUPÇÃO que vem do centro (src/systems/mundocorrompe.js) */
+  drawMapaKanto(ctx) {
+    if (!this._imgKanto) { this._imgKanto = "carregando"; loadImage(url("assets/sprites/mapa/kanto_mapa.png")).then((im) => { this._imgKanto = im || null; }); }
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    if (this._imgKanto?.width) ctx.drawImage(this._imgKanto, 0, 0, W, H);
+    const k = estagioDoMundo(this.st, null);
+    desenharCorrupcaoNoMapa(ctx, 0, 0, k);
+    // VOCÊ: um quadradinho vermelho piscando (de dentro de casa, a cidade de fora)
+    const aqui = this.st.player.map;
+    const fora = (DB.KANTO[aqui]?.warps || []).map((w) => w.to).find((to) => mapaNoDesenho(to));
+    const eu = mapaNoDesenho(aqui) || (fora && mapaNoDesenho(fora));
+    if (eu && Math.floor(performance.now() / 300) % 2 === 0) {
+      ctx.fillStyle = "#1a1a1a"; ctx.fillRect(Math.round(eu.x) - 3, Math.round(eu.y) - 3, 7, 7);
+      ctx.fillStyle = "#e0524a"; ctx.fillRect(Math.round(eu.x) - 2, Math.round(eu.y) - 2, 5, 5);
+    }
+    panel(ctx, 4, 4, 48, 18);
+    drawText(ctx, "KANTO", 10, 9, PAL.ink);
+    panel(ctx, 4, H - 24, W - 8, 20);
+    const txt = !k ? (this.st.flags?.caughtMissingno ? "KANTO ESTÁ LIMPO DE NOVO." : "KANTO ESTÁ LIMPO... POR ENQUANTO.")
+      : k >= 9 ? "O MUNDO QUEBROU!" : `CORRUPÇÃO: ${porcentoCorrompido(k)}% DE KANTO`;
+    drawText(ctx, txt, 10, H - 19, k ? PAL.glitch : PAL.ink);
   }
 
   drawMapaRegiao(ctx, m) {
@@ -13261,26 +13137,6 @@ export class OverworldScene {
     // NADANDO: em cima (surfando) ou no FUNDO DO MAR (mergulhado, com quem te leva)
     const nadador = this.st.surfando || (this.map?.submerso && this.st.mergulho?.especie) || null;
     const nadando = !!nadador;
-    // POKÉSAVE: você é um Pokémon, e é ele que anda (src/systems/pokesave.js).
-    // Nadando também: um Pokémon não precisa de outro pra atravessar.
-    if (this.st.capturado?.naBola) {
-      // dentro da bola: no mapa anda o dono, com você no cinto
-      const { set, espelha } = this.olhar(Assets.actor("cacador") || Assets.actor("hero"), this.st.player.dir);
-      const img = this.quadro(this.move ? this.quadroAndarT(set, (this.passosDados || 0) + this.kPasso()) : set[0], espelha);
-      return void ctx.drawImage(img, Math.round(x), Math.round(y) + TILE - img.height);
-    }
-    if (this.st.pokesave) {
-      acompanharEvolucao(this.st);           // evoluiu? o mapa evolui junto
-      const k = this.move ? this.move.n / this.move.total : 0;
-      let bob = nadando ? Math.sin(performance.now() / 260) * 1.2 : 0;
-      if (this.st.voando) {
-        // no ar: a sombra fica no chão e o bicho sobe, balançando devagar
-        ctx.fillStyle = "rgba(0,0,0,.28)";
-        ctx.beginPath(); ctx.ellipse(Math.round(x) + 8, Math.round(y) + 14, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
-        bob = -12 + Math.sin(performance.now() / 320) * 2;
-      }
-      return desenharPokemon(ctx, this.st.pokesave, x, y + bob, this.st.player.dir, k, 28, this.vistaMon(this.st.player.dir));
-    }
     if (this.st.voando && this.st.montaria) return this.drawMontado(ctx, x, y);
     // MONTADO NO TORTERRA GIGANTE (src/systems/ilhatorterra.js)
     if (this.st.torterraMontado && !this._iso) {
@@ -13457,8 +13313,6 @@ export class OverworldScene {
   drawPeer(ctx, p, cx, cy) {
     if (this.peerEscondido(p)) return;
     const x = Math.round(p.px - cx), y = Math.round(p.py - cy);
-    const ps = pokesaveDoSprite(p.sprite);     // o outro jogador é um Pokémon?
-    if (ps) return desenharPokemon(ctx, ps, x, y, p.dir || "down", p.passo > 0 ? (p.passo % 1) : 0, 28, this.vistaMon(p.dir || "down"));
     const { set: s0, espelha } = this.olhar(Assets.actor(p.sprite || "hero", false), p.dir || "down");
     const set = s0 || Assets.actor("hero", false).down;
     const img = this.quadro(p.passo > 0 ? this.quadroAndarT(set, p.passo) : set[0], espelha);
@@ -13637,17 +13491,6 @@ export class OverworldScene {
   /** O COMPANHEIRO, no compasso do seu passo. Interpolar com a MESMA fração do
    *  seu movimento é o que faz ele andar junto: com posição de tile inteiro ele
    *  pula de casa em casa enquanto você desliza, e a tela parece destravada. */
-  /** O caçador que te pegou, andando atrás de você. */
-  drawDono(ctx, cx, cy) {
-    const c = this.compa;
-    const k = this.move ? this.move.n / this.move.total : 1;
-    const x = (c.de.x + (c.x - c.de.x) * k) * TILE - cx;
-    const y = (c.de.y + (c.y - c.de.y) * k) * TILE - cy;
-    const { set, espelha } = this.olhar(Assets.actor("cacador") || Assets.actor("hero"), c.dir || "down");
-    const img = this.quadro(this.move ? this.quadroAndarT(set, (this.passosDados || 0) + this.kPasso()) : set[0], espelha);
-    ctx.drawImage(img, Math.round(x), Math.round(y) + TILE - img.height);
-  }
-
   /** LUTA NO MAPA (src/systems/lutamapa.js): sem tela de batalha. A cena de
    *  batalha entra transparente, por cima do mapa, só com as falas: guardar quem
    *  foi pego, ou pagar o prêmio e a insígnia do treinador */
@@ -13777,8 +13620,10 @@ export class OverworldScene {
   }
 
   drawNpc(ctx, n, cx, cy) {
+    // o visual trocado no site falas.html (src/systems/gente.js): só o desenho muda
+    if (n.aparencia) n = Object.create(n, { sprite: { value: n.aparencia }, aparencia: { value: null } });
     // `fx, fy`: posição fracionária de quem está deslizando entre dois tiles
-    // (o caçador do pokésave); os outros ficam parados no tile deles
+    // (andando livre); os outros ficam parados no tile deles
     const x = (n.fx ?? n.x) * TILE - cx, y = (n.fy ?? n.y) * TILE - cy;
     if (n.sprite === "desenho") {
       // um OBJETO DESENHADO À MÃO (o NINTENDO SWITCH do quarto): `lado` é o
@@ -14084,7 +13929,10 @@ export class OverworldScene {
     }
     const { set, espelha } = this.olhar(Assets.actor(n.sprite), n.dir || "down");
     // andando, alterna a perna como o jogador (a paridade sai da posição)
-    const img = this.quadro(n.andando ? this.quadroAndarT(set, n.fx + n.fy) : set[0], espelha);
+    let img = this.quadro(n.andando ? this.quadroAndarT(set, n.fx + n.fy) : set[0], espelha);
+    if (n.entala && n.area && n.presente?.item === "pena bonita") return this.desenharMagroPulando(ctx, n, img, x, y);
+    if (n.largo) img = alargar(img);         // src/systems/gente.js
+    if (n.entala && this.st.npcState[`${this.st.player.map}.${n.id}`]?.entalado) return this.desenharEntalado(ctx, n, img, x, y);
     // GRANDE (o caçador com dez mil de raiva): o bloco 2x2 inteiro, o sprite
     // esticado pra cobrir ele, e um tremor — ele não para quieto
     if ((n.tamanho || 1) > 1) {
@@ -14112,6 +13960,59 @@ export class OverworldScene {
       const lider = n.trainer && (n.trainer.lider || n.trainer.badge || n.trainer.bragBadge);
       const pecas = gemeo || n.desafianteLiga ? TUDO : n.trainer && !lider ? pecasDoTreinador(this.st.player.map + n.id) : null;
       if (pecas) insigniasNoCorpo(ctx, img, x - (img.width - TILE) / 2, y + TILE - img.height, topoDoQuadro(img), n.dir || "down", { pecas });
+    }
+  }
+
+  /** O GORDO 7x MAIS MAGRO (pedido do CAIO): o buraco vazio e ele pulando na frente */
+  desenharMagroPulando(ctx, n, img, x, y) {
+    const X = Math.round(x), Y = Math.round(y), alto = Math.round(Math.abs(Math.sin(performance.now() / 170)) * 8);
+    this.buracoNoChao(ctx, X, Y, n.largo ? -2 : 0);
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
+    const s = alto > 4 ? 6 : 8;
+    ctx.fillRect(X + 8 - s / 2, Y + 30, s, 2);
+    ctx.drawImage(emagrecer(img), X, Y + TILE * 2 - img.height - alto);
+  }
+
+  /** o buraco com a beirada de terra, o escuro e as rachaduras. `E` estica (+) ou
+   *  aperta (-); devolve o pincel, já no jeito do buraco */
+  buracoNoChao(ctx, X, Y, E) {
+    const faixa = (cor, linhas) => { ctx.fillStyle = cor; for (const [a, b, w] of linhas) {
+      // o LARGO entala num buraco MENOR que a barriga (pedido do CAIO): os braços ficam no chão
+      const meio = a < 8 && a + w > 8;
+      ctx.fillRect(X + a - (a < 8 ? E : -E), Y + b, w + (meio ? 2 * E : 0), 1);
+    } };
+    faixa("#6b5138", [[-1, 7, 18], [-3, 8, 22], [-4, 9, 24], [-4, 10, 24], [-4, 11, 24], [-4, 12, 24], [-3, 13, 22], [-1, 14, 18], [2, 15, 12]]);
+    faixa("#1c1410", [[1, 8, 14], [-1, 9, 18], [-2, 10, 20], [-2, 11, 20], [-1, 12, 18], [1, 13, 14]]);
+    faixa("#3a2a1e", [[-7, 8, 3], [-8, 7, 2], [20, 12, 3], [22, 13, 2], [18, 6, 2], [19, 5, 1], [-6, 14, 3], [-7, 15, 2]]);
+    return faixa;
+  }
+
+  /** ENTALADO: buraco rachado no chão, só da barriga pra cima do lado de fora.
+   *  Na queda ele desce rápido e o chão solta pedrinhas; depois, de vez em
+   *  quando, se sacode tentando sair (e não sai). */
+  desenharEntalado(ctx, n, img, x, y) {
+    const agora = performance.now(), q = n.quedaT ? Math.min(1, (agora - n.quedaT) / 260) : 1;
+    const ciclo = agora % 3200, luta = q >= 1 && ciclo < 500;
+    const dx = luta ? Math.round(Math.sin(ciclo / 28)) : 0, sobe = luta ? 1 : 0;
+    // despenca (7) e a barriga trava: volta quicando até ficar METADE da barriga
+    // pra fora (2; pedido do CAIO)
+    const v = n.quedaT ? Math.max(0, (agora - n.quedaT - 260) / 420) : 1;
+    const fundo = Math.round(q < 1 ? 7 * q * q : 2 + (v < 1 ? 5 * (1 - v) * Math.cos(v * 9) : 0)) - sobe;
+    const X = Math.round(x), Y = Math.round(y), E = n.largo ? -2 : 0;
+    const faixa = this.buracoNoChao(ctx, X, Y, E);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(X - 12, Y - 40, 40, 52); ctx.clip();      // o que passa da beirada some
+    ctx.drawImage(img, Math.round(x - (img.width - TILE) / 2) + dx, Y + TILE - img.height + fundo);
+    ctx.restore();
+    // a beirada da frente, por cima da barriga
+    faixa("#8a6a4a", [[-3, 12, 5], [14, 12, 5], [-1, 13, 18], [2, 14, 12]]);
+    faixa("#6b5138", [[-1, 14, 3], [14, 14, 3], [2, 15, 12]]);
+    // as pedrinhas pulando na hora em que o chão quebra
+    const t = n.quedaT ? (agora - n.quedaT) / 600 : 1;
+    if (t < 1) for (let i = 0; i < 8; i++) {
+      const lado = i % 2 ? 1 : -1, v = 6 + (i * 5) % 11;
+      ctx.fillStyle = i % 3 ? "#8a6a4a" : "#6b5138";
+      ctx.fillRect(Math.round(X + 8 + lado * (6 + v * t)), Math.round(Y + 10 - Math.sin(t * Math.PI) * (6 + v)), 2, 2);
     }
   }
 
@@ -14390,6 +14291,7 @@ export class OverworldScene {
   drawMenu(ctx) {
     const m = this.menu;
     if (m.type === "mapaRegiao") return this.drawMapaRegiao(ctx, m);
+    if (m.type === "mapaKanto") return this.drawMapaKanto(ctx);
     if (m.type === "main" || m.type === "contatos") return this.desenharRotomfoneMenu(ctx, m);
     if (m.type === "party") {
       panel(ctx, 4, 4, W - 8, H - 8);
@@ -14513,7 +14415,7 @@ export class OverworldScene {
         DB.SPECIES[preview.id] = preview;
         ctx.drawImage(reduzido(Assets.mon(preview.id, 7), 40), 20, 84, 40, 40);
         drawText(ctx, preview.name, 68, 92, PAL.glitch);
-        drawText(ctx, preview.types.join("/"), 68, 104, PAL.ink2);
+        tiposEmLinha(ctx, preview.types, 68, 104, 150, PAL.ink2);
         drawText(ctx, preview.codigo, 68, 116, PAL.ink2);
       }
       if (m.linha === 2) cursor(ctx, 10, 132);
@@ -14647,8 +14549,7 @@ export class OverworldScene {
         if (sp) {
           ctx.drawImage(reduzido(Assets.mon(sp.id, m.cabeca.seed), 48), 164, 26, 48, 48);
           drawText(ctx, sp.name, 148, 78, PAL.ink);
-          // três tipos não cabem inteiros: quatro letras de cada
-          drawText(ctx, sp.types.map((t) => t.slice(0, 4)).join("/"), 148, 90, PAL.ink2);
+          tiposEmLinha(ctx, sp.types, 148, 90, 84, PAL.ink2);
           drawText(ctx, `TOTAL ${sp.bst}`, 148, 100, PAL.ink2);
           drawText(ctx, atual.rotulo, 148, 110, atual.origem === "auto" ? PAL.ink2 : "#59d99b");
           if (vs.length > 1) drawText(ctx, `C ${(m.variante || 0) + 1}/${vs.length}`, 148, 120, PAL.ink2);
@@ -14660,7 +14561,7 @@ export class OverworldScene {
         if (sp) {
           ctx.drawImage(reduzido(Assets.mon(sp.id, m.cabeca.seed), 48), 164, 26, 48, 48);
           drawText(ctx, sp.name, 148, 78, PAL.ink);
-          drawText(ctx, sp.types.join("/").slice(0, 14), 148, 90, PAL.ink2);
+          tiposEmLinha(ctx, sp.types, 148, 90, 84, PAL.ink2);
           drawText(ctx, `TOTAL ${sp.bst}`, 148, 100, PAL.ink2);
           // FICHA AO CONTRÁRIO: existe desenho pra essa dupla, mas com os lados
           // trocados. A etiqueta agora diz o NOME dela, e não só que ela
@@ -14682,7 +14583,7 @@ export class OverworldScene {
         ctx.drawImage(reduzido(Assets.mon(escolhido.species, escolhido.seed), 48), 164, 26, 48, 48);
         drawText(ctx, escolhido.nickname.slice(0, 14), 148, 78, PAL.ink);
         const sp = DB.SPECIES[escolhido.species];
-        drawText(ctx, (sp.types.length > 2 ? sp.types.map((t) => t.slice(0, 4)) : sp.types).join("/").slice(0, 14), 148, 90, PAL.ink2);
+        tiposEmLinha(ctx, sp.types, 148, 90, 84, PAL.ink2);
         drawText(ctx, `TOTAL ${sp.bst}`, 148, 100, PAL.ink2);
         if (sp.codigo) drawText(ctx, sp.codigo, 148, 110, PAL.glitch);
       }
@@ -14866,7 +14767,7 @@ export class OverworldScene {
         const y = 28 + i * LINE_H;
         const campo = !!DB.FIELD_MOVES?.[lista[idx]];
         drawText(ctx, mv.name, 20, y, campo ? PAL.glitch : PAL.ink);
-        drawText(ctx, mv.type.slice(0, 8), 110, y, PAL.ink2);
+        tipoComNome(ctx, mv.type, 106, y, PAL.ink2);
         drawText(ctx, mv.power ? `PODER ${mv.power}` : "STATUS", 168, y, PAL.ink2);
         if (idx === m.index) cursor(ctx, 12, y);
       }
@@ -14990,7 +14891,7 @@ export class OverworldScene {
       // 64 -> 48 pelo redutor de pixel art: desenhado direto, a escala
       // quebrada jogava fora pixel no chute e o olho de todo bicho estragava
       ctx.drawImage(reduzido(Assets.comCor(img, cor), 48), 158, 22, 48, 48);
-      drawText(ctx, sp.types.join("/").slice(0, 12), 150, 74, PAL.ink2);
+      tiposEmLinha(ctx, sp.types, 150, 74, 80, PAL.ink2);
       drawText(ctx, `NÍVEL ${String(m.lvl).padStart(3, " ")}`, 150, 86, PAL.ink);
       drawText(ctx, ["COR: COMUM", "COR: SHINY", "COR: LUMINOSA"][m.cor], 150, 98,
         [PAL.ink2, "#d8a828", "#fff3b0"][m.cor]);
@@ -15028,7 +14929,7 @@ export class OverworldScene {
       drawText(ctx, A.tituloTipo, 16, 18, PAL.ink);
       m.lista.forEach((t, i) => {
         const x = 22 + (i % COLS) * 70, y = 36 + Math.floor(i / COLS) * PASSO;
-        drawText(ctx, t, x, y, DB.TYPE_COLOR?.[t] || PAL.ink);
+        tipoComNome(ctx, t, x, y, PAL.ink);
         if (i === m.index) cursor(ctx, x - 9, y);
       });
       drawText(ctx, A.ajudaTipo, 16, 136, PAL.ink2);
@@ -15065,12 +14966,13 @@ export class OverworldScene {
         ["ESTILO DE TROCA", Opcoes.get("estiloTroca") === "set" ? "SET" : "ALTERNAR"],
         ["MODO FUSÃO", this.st.flags?.modoFusao ? "ON" : "OFF"],
         ["FPS", String(Opcoes.get("fps") || 60)],
+        ["MAPAS", gen4Ligado() ? "GEN 4" : "FIRERED"],
         ["LIMPAR SAVE", ""],
       ];
-      // 15 linhas: o painel sobe e as linhas apertam (9 em vez de 11) pra
+      // 16 linhas: o painel sobe e as linhas apertam (8 em vez de 11) pra
       // dica de baixo não cair dentro dele
-      const LH = 9;
-      panel(ctx, 30, 2, 180, linhas.length * LH + 16);
+      const LH = 8;
+      panel(ctx, 30, 2, 180, linhas.length * LH + 18);
       drawText(ctx, `CORRUPÇÃO: ${Math.round(this.st.corruption)}%`, 40, 6, PAL.glitch);
       linhas.forEach(([rot, val], i) => {
         const y = 17 + i * LH;

@@ -3,6 +3,7 @@ import { Input } from "../core/input.js";
 import { traduz } from "../core/idioma.js";
 import { Audio2 } from "../core/audio.js";
 import { panel, drawText, wrapText, cursor, PAL, LINE_H } from "../core/gfx.js";
+import { corromperTexto } from "./mundocorrompe.js";
 import { Opcoes } from "../core/opcoes.js";
 import { Assets } from "../core/assets.js";
 import { reduzido } from "../core/reduzir.js";
@@ -210,7 +211,7 @@ export class Dialogue {
     let left = this.chars | 0;
     this.lines.forEach((line, i) => {
       const n = Math.max(0, Math.min(line.length, left));
-      drawText(ctx, line, caixa.x + 8, caixa.y + (balao ? 6 : 8) + i * LINE_H, PAL.ink, { maxChars: n });
+      drawText(ctx, corromperTexto(line, i), caixa.x + 8, caixa.y + (balao ? 6 : 8) + i * LINE_H, PAL.ink, { maxChars: n });
       left -= line.length;
     });
     if (!this.typing && !this.choice && (this.blink % 0.9) < 0.55) {

@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- PARQUE DAS POKÉBOLAS e mapas GEN 4: ?t=parque | mapas | ilhas. Perfil próprio.
+     Sai em dev/captures/pq_*.png e o relatório em pq_fim_<t>.log -->
+<meta charset="utf-8"><title>parquecheck</title>
+<iframe id="f" style="width:480px;height:320px"></iframe>
+<script type="module">
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const t = new URLSearchParams(location.search).get("t") || "parque";
+const f = document.getElementById("f"), log = [];
+const manda = (name, dataUrl) => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "pq_" + name, dataUrl, log: log.join("\n") }) });
+const foto = (n) => manda(n, f.contentDocument.getElementById("screen").toDataURL());
+let g;
+async function abre(busca) {
+  f.src = "../index.html?perfil=pqcheck" + t + "&" + busca;
+  await espera(500);
+  for (let i = 0; i < 80 && !f.contentWindow.game?.scenes?.top?.playerPixel; i++) await espera(150);
+  f.contentWindow.addEventListener("error", (e) => log.push("ERRO " + e.message));
+  g = f.contentWindow.game; await espera(1800);
+}
+const ov = () => g.scenes.top, p = () => g.state.player;
+const vai = async (x, y, ms = 500) => { p().x = x; p().y = y; ov().sub = { x: 0, y: 0 }; ov().snapCamera(); await espera(ms); };
+const limpa = () => { const d = ov().dlg; d.queue = []; d.done = null; d.active = false; d.choice = null; };
+try {
+  if (t === "parque") {
+    await abre("map=rocket_hideout_b1f&x=12&y=6&fabrica=2");
+    log.push("nome " + ov().map.name, "gente " + ov().npcsFixos("rocket_hideout_b1f").map((n) => n.id + ":" + n.sprite).join(" "));
+    limpa(); await vai(12, 7); await foto("entrada");
+    await vai(6, 10); await foto("piscina");
+    log.push("lado do tobogã fechado: " + ov().blocked(14, 6), "por cima (de 14,3): " + (() => { p().x = 14; p().y = 3; return !ov().blocked(14, 4); })());
+    await vai(14, 4, 0); ov().chegouNoTile(); await espera(260); await foto("tobogan"); await espera(1500);
+    log.push("fim do tobogã: " + p().x + "," + p().y + " descendo=" + !!ov().descendo);
+    p().x = 4; p().y = 10; let achou = 0;
+    for (let i = 0; i < 400; i++) { ov().chegouNoTile(); if (ov().dlg.active) { achou++; limpa(); } }
+    log.push("bolas achadas em 400 passos: " + achou + " parque=" + JSON.stringify(g.state.parque));
+    await vai(20, 14); const npc = ov().npcsFixos("rocket_hideout_b1f").find((n) => n.jogoVoltorb);
+    const soma = () => Object.values(g.state.items).reduce((a, b) => a + (+b || 0), 0);
+    let ganhou = 0, perdeu = 0; const $0 = g.state.money, i0 = soma();
+    const { jogarVoltorb } = await f.contentWindow.eval('import("/src/systems/parque.js")');
+    for (let i = 0; i < 30; i++) {
+      const falso = Object.create(ov()), antes = soma();
+      falso.dlg = { say: (l, cb) => cb?.(), ask: (q, o, cb) => cb(0) };
+      jogarVoltorb(falso); soma() > antes ? ganhou++ : perdeu++;
+    }
+    log.push(`voltorb: ganhou ${ganhou} perdeu ${perdeu} gastou ${$0 - g.state.money} itens +${soma() - i0}`);
+    limpa(); await foto("voltorb");
+    g.state.flags.rocketDesfeita = false;
+    log.push("antes da Rocket acabar: " + ov().npcsFixos("rocket_hideout_b1f").map((n) => n.id).join(" ") + " / " + ov().map.name);
+  } else if (t === "mapas") {
+    await abre("map=viridian"); limpa(); await foto("viridian");
+    ov().menu = { type: "opts", index: 14 }; await espera(300); await foto("opcoes");
+    const { trocarEstiloDosMapas, SpriteStore } = await f.contentWindow.eval('import("/src/core/sprites.js")');
+    const src = () => SpriteStore.maps.viridian?.src || String(SpriteStore.maps.viridian);
+    log.push("gen4: " + src()); trocarEstiloDosMapas(); await espera(1200); ov().menu = null; await espera(300);
+    log.push("fr: " + src()); await foto("firered"); trocarEstiloDosMapas(); await espera(900); log.push("volta: " + src());
+  } else if (t === "tobogan") {
+    await abre("map=rocket_hideout_b1f&x=14&y=3&fabrica=2");
+    const e = () => { const o = ov(); return `em ${p().x},${p().y} sub=${o.sub?.y?.toFixed(1)} descendo=${!!o.descendo} fala=${o.dlg.active}|${(o.dlg.lines || []).join("/")} menu=${o.menu?.type} fx=${!!o.fx} fade=${o.fadeDir}`; };
+    log.push("começo: " + e());
+    const w = f.contentWindow, tecla = (type, code) => w.dispatchEvent(new w.KeyboardEvent(type, { code, key: code }));
+    for (let i = 0; i < 8 && ov().dlg.active; i++) { tecla("keydown", "KeyZ"); await espera(120); tecla("keyup", "KeyZ"); await espera(250); }
+    log.push("sem fala: " + e());
+    // quem chamou o quê num quadro só (pra achar quem segura o jogador)
+    { const o = ov(), pr = Object.getPrototypeOf(o), ch = []; let frames = 0; const u = o.update;
+      o.update = function (dt) { frames++; return u.call(this, dt); }; await espera(300); log.push("quadros em 0,3s: " + frames); delete o.update;
+      const nomes = Object.getOwnPropertyNames(pr).filter((n) => n !== "constructor" && n !== "update" && typeof Object.getOwnPropertyDescriptor(pr, n).value === "function");
+      for (const n of nomes) o[n] = function (...x) { const r = pr[n].apply(this, x); ch.push(n + "=" + (typeof r === "object" ? "obj" : r)); return r; };
+      o.update(1 / 60); for (const n of nomes) delete o[n]; log.push("quadro: " + ch.slice(-14).join(" ")); }
+    tecla("keydown", "ArrowDown"); await espera(700); log.push("no meio: " + e()); await foto("tobogan");
+    tecla("keyup", "ArrowDown"); await espera(1500); log.push("fim: " + e());
+  } else {
+    await abre("map=" + t); limpa(); await foto(t);
+  }
+} catch (e) { log.push("QUEBROU " + (e.stack || e)); }
+await manda("fim_" + t);
+</script>

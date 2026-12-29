@@ -1,0 +1,133 @@
+{
+ "pallet": {
+  "visual": {
+   "menina": "gordo"
+  },
+  "lugar": {
+   "menina": {
+    "x": 4,
+    "y": 12,
+    "dir": "down"
+   }
+  }
+ },
+ "route24": {
+  "lugar": {
+   "n1": {
+    "x": 12,
+    "y": 19,
+    "dir": "left"
+   },
+   "n2": {
+    "x": 10,
+    "y": 22,
+    "dir": "right"
+   },
+   "n3": {
+    "x": 12,
+    "y": 25,
+    "dir": "up"
+   },
+   "n4": {
+    "x": 11,
+    "y": 22,
+    "dir": "down"
+   }
+  }
+ },
+ "victory_road_2f": {
+  "novos": [
+   {
+    "id": "novo_my5s0tl9",
+    "x": 27,
+    "y": 11,
+    "dir": "down",
+    "sprite": "gordo"
+   }
+  ],
+  "presente": {
+   "novo_my5s0tl9": {
+    "item": "pena bonita",
+    "qty": 1,
+    "fala": [
+     "ACHO QUE ESSA PENA ME FEZ CAIR. ELA É BEEEM PESADA, MAS NINGUÉM CONCORDA COMIGO QUE 3 MILIGRAMAS É PESADO."
+    ]
+   }
+  },
+  "entala": [
+   "novo_my5s0tl9"
+  ],
+  "largo": [
+   "novo_my5s0tl9"
+  ]
+ },
+ "vermilion_city": {
+  "fora": [
+   "n5"
+  ],
+  "novos": [
+   {
+    "id": "novo_my8lx7pa",
+    "x": 22,
+    "y": 3,
+    "dir": "right",
+    "sprite": "superm"
+   },
+   {
+    "id": "novo_my8m2ml6",
+    "x": 24,
+    "y": 33,
+    "dir": "down",
+    "sprite": "marinheiro"
+   }
+  ],
+  "luta": {
+   "novo_my8lx7pa": {
+    "nome": "SUPERMÁGICO",
+    "premio": 100,
+    "ve": 0,
+    "perdeu": "",
+    "time": [
+     {
+      "id": "mimejr",
+      "lvl": 23
+     },
+     {
+      "id": "mrmime",
+      "lvl": 28,
+      "shiny": true
+     }
+    ]
+   },
+   "n5": {
+    "nome": "MARINHEIRO",
+    "premio": 560,
+    "ve": 0,
+    "perdeu": "",
+    "time": [
+     {
+      "id": "snorlax",
+      "lvl": 28
+     }
+    ]
+   }
+  },
+  "presente": {
+   "novo_my8lx7pa": {
+    "item": "poção",
+    "qty": 1
+   },
+   "n5": {
+    "item": "poção",
+    "qty": 1
+   },
+   "novo_my8m2ml6": {
+    "item": "dive ball",
+    "qty": 1,
+    "fala": [
+     "TOMA"
+    ]
+   }
+  }
+ }
+}

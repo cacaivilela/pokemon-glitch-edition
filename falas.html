@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="pt-br">
+<!-- AS FALAS (pedido do CAIO, dez/2026): clica numa pessoa do mapa e escreve a fala
+     dela, uma pra cada parte da história. Salva sozinho em src/data/falas.json. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Falas do Glitch Edition</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 240px 1fr 410px; background: #1d2733; color: #eef3f7; font: 15px/1.4 system-ui, sans-serif; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { background: #33465a; border: 0; border-radius: 6px; padding: 7px 11px; cursor: pointer; }
+  button:hover { background: #42597280; background: #425972; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #ffd257; outline-offset: 1px; }
+  button.forte { background: #ffd257; color: #2a2200; font-weight: 700; }
+  #lugares { overflow: auto; padding: 12px; background: #17202a; }
+  #lugares h1 { font-size: 19px; margin: 0 0 8px; }
+  #busca { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #42566b; background: #1d2733; }
+  #conta { margin: 8px 0; color: #a9bccd; font-size: 13px; }
+  #lista button { display: flex; justify-content: space-between; gap: 6px; width: 100%; text-align: left; background: none; padding: 5px 7px; font-size: 13px; }
+  #lista button:hover { background: #2a3a4a; }
+  #lista button.aqui { background: #ffd257; color: #2a2200; }
+  #lista .n { opacity: .7; white-space: nowrap; }
+  #meio { position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  #barra { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #263445; flex-wrap: wrap; }
+  #nome { font-weight: 700; font-size: 17px; margin-right: auto; }
+  #rola { flex: 1; overflow: auto; background: #0f151c; }
+  #mapa { image-rendering: pixelated; display: block; margin: auto; cursor: pointer; }
+  #aviso2 { display: none; padding: 9px 12px; background: #ffd257; color: #2a2200; font-weight: 700; }
+  #aviso2 button { margin-left: 10px; background: #2a2200; color: #ffd257; }
+  .bonecos { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; margin: 8px 0; }
+  .bonecos button { padding: 3px; } .bonecos button.este { outline: 3px solid #ffd257; }
+  .bonecos canvas { width: 40px; height: 48px; image-rendering: pixelated; display: block; margin: auto; }
+  #qualmon { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #42566b; background: #1d2733; }
+  .bloco { background: #1d2733; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+  .bloco h3 { margin: 0 0 6px; } .bloco label { display: block; font-size: 13px; color: #b5c6d5; margin-top: 7px; }
+  .bloco input { padding: 6px 8px; border-radius: 6px; border: 1px solid #42566b; background: #fbfbf6; color: #20242c; width: 100%; text-transform: uppercase; }
+  .bloco input.ruim { border-color: #ff6b57; background: #ffe3de; }
+  .poke { display: grid; grid-template-columns: 36px 1fr 62px auto auto; gap: 5px; align-items: center; margin: 5px 0; }
+  .poke canvas { width: 36px; height: 36px; image-rendering: pixelated; } .poke button { padding: 5px 8px; } .poke .liga { background: #ffd257; }
+  #dica { position: absolute; pointer-events: none; background: #fff; color: #1d2733; padding: 4px 8px; border-radius: 5px; font-size: 13px; max-width: 280px; display: none; z-index: 2; }
+  #ficha { overflow: auto; padding: 14px; background: #263445; }
+  #ficha h2 { margin: 0; font-size: 18px; }
+  .peq { color: #b5c6d5; font-size: 13px; margin: 3px 0 10px; }
+  .linha { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .aba { display: block; width: 100%; text-align: left; margin: 3px 0; }
+  .aba.aberta { background: #ffd257; color: #2a2200; font-weight: 700; }
+  select { width: 100%; padding: 8px; background: #1d2733; border: 1px solid #42566b; border-radius: 6px; }
+  textarea { width: 100%; min-height: 62px; resize: vertical; background: #fbfbf6; color: #20242c; border: 2px solid #58708a; border-radius: 6px; padding: 7px; text-transform: uppercase; }
+  .caixa { display: flex; gap: 5px; margin: 6px 0; } .caixa button { padding: 4px 9px; }
+  h3 { font-size: 15px; margin: 16px 0 2px; }
+  #previa { width: 100%; image-rendering: pixelated; border-radius: 4px; display: block; }
+  .orig { background: #1d2733; border-radius: 6px; padding: 8px 10px; font-size: 13px; color: #c9d6e1; }
+  .orig p { margin: 3px 0; }
+  #salvo { font-size: 13px; } #salvo.ruim { color: #ff9d8a; font-weight: 700; }
+  @media (max-width: 1000px) { body { grid-template-columns: 170px 1fr 330px; } }
+</style>
+<nav id="lugares"><h1>💬 Falas</h1><input id="busca" placeholder="Procurar lugar ou fala"><div id="conta">Carregando...</div><div id="lista"></div></nav>
+<main id="meio">
+  <div id="barra"><span id="nome"></span><span id="salvo"></span><button id="novo" class="forte">➕ Colocar personagem</button><button id="menos" aria-label="Diminuir">−</button><button id="mais" aria-label="Aumentar">+</button><button id="proxima">Próxima sem fala minha ▶</button></div>
+  <div id="aviso2"></div>
+  <div id="rola"><canvas id="mapa"></canvas></div><div id="dica"></div>
+</main>
+<aside id="ficha"></aside>
+<script type="module">
+import { arrumarGente, alargar } from "/src/systems/gente.js";
+import { BOLAS } from "/src/data/bolas.js";
+import { DB } from "/src/data/index.js";
+import { mapArt, mapArtInteira, SpriteStore } from "/src/core/sprites.js";
+import { Assets, makeCanvas } from "/src/core/assets.js";
+import { pintarPlaneta } from "/src/core/espacoarte.js";
+import { drawText, wrapText } from "/src/core/font.js";
+import { panel, PAL } from "/src/core/gfx.js";
+
+const $ = (id) => document.getElementById(id), T = 16;
+const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+let FALAS = {}, GENTE = {};
+try { GENTE = await (await fetch("/src/data/gente.json?t=" + Date.now())).json(); } catch {}
+for (const id in GENTE) arrumarGente(DB.MAPS[id], GENTE[id]);
+try { FALAS = await (await fetch("/src/data/falas.json?t=" + Date.now())).json(); } catch {}
+const MOM = DB.MOMENTOS, nomeMom = (id) => MOM.find((m) => m.id === id)?.nome || id;
+
+// ------------------------------------------------------------ os lugares
+const falante = (n) => Array.isArray(n.lines) && n.lines.length && n.sprite;
+// (lugar vazio também entra: dá pra colocar gente nele. Só os fundos do mar ficam de fora)
+const lugares = Object.entries(DB.MAPS).filter(([id, m]) => DB.KANTO[id]?.w && !id.startsWith("fundo_") && (m.npcs ||= []));
+const nomes = Object.fromEntries(lugares.map(([id, m]) => { let n = id; try { n = m.name || id; } catch {} return [id, n]; }));
+const repete = {};
+for (const [, m] of lugares) for (const n of m.npcs) if (falante(n)) { const k = n.lines.join("|"); repete[k] = (repete[k] || 0) + 1; }
+const gente = (id) => DB.MAPS[id].npcs.filter(falante);
+const minha = (id, n) => !!FALAS[id]?.[n.id]?.some((v) => [...v.fala, ...v.depois].some((t) => t.trim()));
+
+let lugar = null, pessoa = null, versao = 0, zoom = 2, foco = null;
+function listar() {
+  const q = $("busca").value.trim().toUpperCase();
+  let feitas = 0, total = 0;
+  const itens = [];
+  for (const [id] of lugares) {
+    const g = gente(id), f = g.filter((n) => minha(id, n)).length;
+    feitas += f; total += g.length;
+    const texto = () => g.some((n) => [...n.lines, ...(FALAS[id]?.[n.id] || []).flatMap((v) => [...v.fala, ...v.depois])].join(" ").toUpperCase().includes(q));
+    if (q && !nomes[id].toUpperCase().includes(q) && !id.toUpperCase().includes(q) && !texto()) continue;
+    itens.push(el("button", { className: id === lugar ? "aqui" : "", onclick: () => abrir(id) }, el("span", {}, nomes[id]), el("span", { className: "n" }, `${f}/${g.length}`)));
+  }
+  $("lista").replaceChildren(...itens);
+  $("conta").textContent = `${feitas} de ${total} pessoas com fala sua`;
+}
+
+// --------------------------------------------------------------- o mapa
+const cv = $("mapa"), ctx = cv.getContext("2d");
+const imgs = {};
+const imagem = (src) => (imgs[src] ||= Object.assign(new Image(), { src }));
+function arte(id) {
+  const geo = DB.KANTO[id];
+  if (geo.planta) { SpriteStore.maps[id] ||= geo.tema === "espaco" ? pintarPlaneta(geo, makeCanvas, id) : Assets.braglitchArt(geo); return SpriteStore.maps[id].comArvores || SpriteStore.maps[id]; }
+  mapArt(id);
+  return mapArtInteira(id);
+}
+function desenhar() {
+  if (!lugar) return;
+  const geo = DB.KANTO[lugar], W = +geo.w * T, H = +geo.h * T;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cv.style.width = W * zoom + "px"; cv.style.height = H * zoom + "px";
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 1; ctx.fillStyle = "#3a4a5a"; ctx.fillRect(0, 0, W, H);
+  let a = null; try { a = arte(lugar); } catch (e) { console.warn(e); }
+  if (a) ctx.drawImage(a, 0, 0);
+  for (const w of portas()) { ctx.fillStyle = "rgba(80,170,255,.45)"; ctx.fillRect(w.x * T, w.y * T, T, T); }
+  for (const n of [...gente(lugar)].sort((p, q) => p.y - q.y)) {
+    const x = n.x * T, y = n.y * T, ok = minha(lugar, n);
+    ctx.fillStyle = n === pessoa ? "#ffffff" : ok ? "#4fd068" : "#ffd257";
+    ctx.globalAlpha = n.foraDoMapa ? 0.25 : 0.75; ctx.beginPath(); ctx.ellipse(x + 8, y + 13, 9, 5, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = n.foraDoMapa ? 0.35 : 1; retrato(ctx, n, x, y); ctx.globalAlpha = 1;
+    if (n.foraDoMapa) { ctx.strokeStyle = "#ff4040"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + 14, y + 12); ctx.moveTo(x + 14, y); ctx.lineTo(x + 2, y + 12); ctx.stroke(); }
+  }
+}
+function retrato(c, n, x, y) {
+  if (n.aparencia) n = { sprite: n.aparencia, dir: n.dir, largo: n.largo };
+  if (n.sprite.startsWith("mon:")) { try { const m = Assets.mon(n.sprite.slice(4), 1); if (m) return void c.drawImage(m, x - 6, y - 12, 28, 28); } catch {} }
+  else if (n.sprite !== "ball") {
+    const im = imagem(`/assets/sprites/overworld/${n.sprite}.png`);
+    if (im.naturalWidth && n.largo) {
+      const q = el("canvas", { width: 16, height: 32 });
+      q.getContext("2d").drawImage(im, 0, { down: 0, up: 32, left: 64 }[n.dir] ?? 0, 16, 32, 0, 0, 16, 32);
+      return void c.drawImage(alargar(q), x - 4, y - 16);
+    }
+    if (im.naturalWidth) return void c.drawImage(im, 0, { down: 0, up: 32, left: 64 }[n.dir] ?? 0, 16, 32, x, y - 16, 16, 32);
+  }
+  c.fillStyle = "#e84850"; c.beginPath(); c.arc(x + 8, y + 8, 6, 0, 7); c.fill();
+  c.fillStyle = "#fff"; c.font = "bold 10px sans-serif"; c.fillText("!", x + 6.5, y + 12);
+}
+const portas = () => (DB.KANTO[lugar].warps || []).filter((w) => w.to && nomes[w.to]);
+const noPonto = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / zoom / T, (e.clientY - r.top) / zoom / T]; };
+const quemEsta = (x, y) => gente(lugar).filter((n) => x >= n.x - 0.1 && x < n.x + 1.1 && y >= n.y - 0.9 && y < n.y + 1.05).sort((a, b) => b.y - a.y);
+const portaEm = (x, y) => portas().find((w) => w.x === Math.floor(x) && w.y === Math.floor(y));
+cv.onclick = (e) => {
+  const [x, y] = noPonto(e), q = quemEsta(x, y);
+  if (pondo) return largar(Math.floor(x), Math.floor(y));
+  if (q.length) return escolher(q[(q.indexOf(pessoa) + 1) % q.length]);
+  const w = portaEm(x, y); if (w) abrir(w.to);
+};
+cv.onmousemove = (e) => {
+  const [x, y] = noPonto(e), n = quemEsta(x, y)[0], w = !n && portaEm(x, y), d = $("dica");
+  d.style.display = n || w ? "block" : "none";
+  if (n) d.textContent = falaMostrada(n); else if (w) d.textContent = "🚪 Entrar: " + nomes[w.to];
+  const r = $("meio").getBoundingClientRect();
+  d.style.left = Math.min(e.clientX - r.left + 14, r.width - 290) + "px"; d.style.top = e.clientY - r.top + 14 + "px";
+};
+cv.onmouseleave = () => ($("dica").style.display = "none");
+const falaMostrada = (n) => { const v = FALAS[lugar]?.[n.id]?.find((v) => v.fala.some((t) => t.trim())); return (v ? v.fala.find((t) => t.trim()) : n.lines[0]).slice(0, 90); };
+
+function abrir(id, n = null) {
+  lugar = id; pessoa = null; cancelar();
+  $("nome").textContent = nomes[id]; history.replaceState(null, "", "#" + id);
+  listar(); desenhar(); document.querySelector("#lista .aqui")?.scrollIntoView({ block: "nearest" });
+  if (n) escolher(n, true); else fichaVazia();
+}
+function escolher(n, rolar) {
+  pessoa = n; versao = 0; foco = null; trocando = false; ficha(); desenhar();
+  if (rolar) $("rola").scrollTo(n.x * T * zoom - $("rola").clientWidth / 2, n.y * T * zoom - $("rola").clientHeight / 2);
+}
+
+// ------------------------------------- trocar, tirar, mudar de lugar, colocar
+const BONECOS = "ash hero heroina hero_brag heroina_brag rival prof mae andre vitor ipe bill az garoto garota menino menina gordo velho velha gentleman enfermeira balconista policial cientista tecnico tecnica pescador cacador montanhista marinheiro lutador motoqueiro maniaco roqueiro canalizadora superm superf operario rocket rocketf giovanni brock misty surge erika koga sabrina blaine lorelei bruno agatha lance enfermeirajynx policialgrowlithe pescadormagikarp montanhistageodude velhoslowpoke capangaekans capangagrimer capangakoffing capangameowth capangarattata capangasnorlax capangazubat".split(" ");
+const nomeBoneco = (s) => (s.startsWith("mon:") ? DB.SPECIES[s.slice(4)]?.name || s.slice(4) : s.replace(/_/g, " ")).toUpperCase();
+let pondo = null, trocando = false;       // pondo: { sprite } (novo) ou { mover: npc }
+const entrada = () => { const e = (GENTE[lugar] ||= {}); e.visual ||= {}; e.lugar ||= {}; e.fora ||= []; e.novos ||= []; e.entala ||= []; e.largo ||= []; e.luta ||= {}; e.presente ||= {}; return e; };
+let relogioGente = null;
+/** pra quem está digitando: junta e salva meio segundo depois */
+function jaSalvo() { const mapa = lugar; entrada(); aviso("Salvando..."); clearTimeout(relogioGente?.t); if (relogioGente && relogioGente.mapa !== mapa) salvarGente(relogioGente.mapa); relogioGente = { mapa, t: setTimeout(() => salvarGente(mapa), 500) }; }
+async function salvarGente(mapa = lugar) {
+  if (relogioGente?.mapa === mapa) { clearTimeout(relogioGente.t); relogioGente = null; }
+  if (mapa === lugar) entrada();
+  const e = GENTE[mapa];
+  arrumarGente(DB.MAPS[mapa], e); desenhar(); listar(); aviso("Salvando...");
+  try {
+    const r = await fetch("/__gente", { method: "POST", keepalive: true, body: JSON.stringify({ mapa, entrada: e }) });
+    if (!r.ok) throw new Error(r.status);
+    aviso("✅ Salvo no jogo");
+  } catch { aviso("❌ Não salvou. Fecha e abre o ./run.sh de novo.", true); }
+}
+const ehNovo = (n) => String(n.id).startsWith("novo_");
+// quem faz mais do que conversar (loja, cura, missão, líder): tirar pode travar a história
+const COMUNS = new Set(["id", "x", "y", "dir", "sprite", "lines", "afterLines", "againLines", "mostrar", "comFlag", "someComFlag", "noite", "trainer", "wander", "doParque"]);
+const importante = (n) => !ehNovo(n) && (n.trainer?.badge || n.trainer?.lider || ["prof", "mae", "enfermeira", "balconista", "ball"].includes(n.sprite) || Object.keys(n).some((k) => !COMUNS.has(k)));
+function cancelar() { pondo = null; $("aviso2").style.display = "none"; cv.style.cursor = ""; }
+function pedirLugar(o, texto) {
+  pondo = o; cv.style.cursor = "crosshair";
+  $("aviso2").replaceChildren(texto, el("button", { onclick: cancelar }, "Cancelar")); $("aviso2").style.display = "block";
+}
+function podeFicar(x, y, menos) {
+  const g = DB.KANTO[lugar], t = +g.tags[y * g.w + x];
+  if (x < 0 || y < 0 || x >= g.w || y >= g.h) return "Aí é fora do mapa.";
+  if (t === DB.TAG.BLOCK) return "Aí tem parede ou objeto. Escolhe um chão livre.";
+  if (t >= DB.TAG.LEDGE_S && t <= DB.TAG.LEDGE_N) return "Aí é um barranco. Escolhe um chão livre.";
+  if ((g.warps || []).some((w) => w.x === x && w.y === y)) return "Aí é uma porta: ia trancar a passagem!";
+  if (gente(lugar).some((n) => n !== menos && !n.foraDoMapa && n.x === x && n.y === y)) return "Aí já tem alguém.";
+  return null;
+}
+function largar(x, y) {
+  const o = pondo, ruim = podeFicar(x, y, o.mover);
+  if (ruim) return void aviso("⚠️ " + ruim, true);
+  const e = entrada(); let id;
+  if (o.mover) {
+    id = o.mover.id;
+    const q = e.novos.find((q) => q.id === id);
+    if (q) Object.assign(q, { x, y }); else e.lugar[id] = { x, y, dir: o.mover.dir || "down" };
+  } else e.novos.push({ id: id = "novo_" + Date.now().toString(36), x, y, dir: "down", sprite: o.sprite });
+  cancelar(); salvarGente();
+  const n = gente(lugar).find((n) => n.id === id);
+  if (o.mover) return escolher(n);
+  pessoa = n; garantir(); escolher(n); foco = ["fala", 0]; ficha();
+}
+function galeria(atual, aoEscolher) {
+  const caixa = el("div", { className: "bonecos" }, ...BONECOS.map((s) => {
+    const c = el("canvas", { width: 20, height: 24 }), g = c.getContext("2d");
+    const pinta = () => { const im = imagem(`/assets/sprites/overworld/${s}.png`); if (!im.naturalWidth) return void setTimeout(pinta, 200); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 16, 32, 2, -8, 16, 32); };
+    pinta();
+    return el("button", { title: nomeBoneco(s), ariaLabel: nomeBoneco(s), className: s === atual ? "este" : "", onclick: () => aoEscolher(s) }, c);
+  }));
+  const qual = el("input", { id: "qualmon", placeholder: "Ou escreve o nome de um Pokémon e aperta Enter" });
+  qual.setAttribute("list", listaMons());
+  qual.onchange = () => {
+    if (!qual.value.trim()) return;
+    const id = acharMon(qual.value);
+    if (id) aoEscolher("mon:" + id); else aviso("⚠️ Não achei esse Pokémon.", true);
+  };
+  return [caixa, qual];
+}
+function listaMons() {
+  if (!$("mons")) document.body.append(el("datalist", { id: "mons" }, ...[...new Set(Object.values(DB.SPECIES).map((s) => s.name))].filter(Boolean).map((v) => el("option", { value: v }))));
+  return "mons";
+}
+const acharMon = (t) => { const q = t.trim().toUpperCase(); return Object.keys(DB.SPECIES).find((k) => DB.SPECIES[k].name?.toUpperCase() === q || k.toUpperCase() === q); };
+// os itens que dá pra dar de presente (nada de item-chave: podia pular a história)
+const ITENS = [...new Set([...BOLAS.map((b) => b.item), "master ball", ...Object.keys(DB.ITENS_CURA || {}), ...Object.keys(DB.ITENS_BATALHA || {}), "pena bonita", "razz berry", "nanab berry", "pinap berry",
+  ...Object.keys(DB.EVO_ITEMS || {}), ...(Array.isArray(DB.SEGURAVEIS) ? DB.SEGURAVEIS.map((s) => s.item || s.id) : Object.keys(DB.SEGURAVEIS || {}))])].filter((t) => typeof t === "string");
+/** uma linha com desenho, nome, nível e shiny; muda o próprio objeto `p` */
+function linhaPoke(p, chave, aoTirar) {
+  const c = el("canvas", { width: 32, height: 32 });
+  const pinta = () => { const g = c.getContext("2d"); g.clearRect(0, 0, 32, 32); g.imageSmoothingEnabled = false; try { const m = Assets.mon(p[chave], 1); if (m) g.drawImage(m, 0, 0, 32, 32); } catch {} };
+  const logo = () => { pinta(); setTimeout(pinta, 500); setTimeout(pinta, 1500); };
+  logo();
+  const nome = el("input", { value: DB.SPECIES[p[chave]]?.name || p[chave], ariaLabel: "Pokémon" });
+  nome.setAttribute("list", listaMons());
+  nome.onchange = () => {
+    const id = acharMon(nome.value); nome.className = id ? "" : "ruim";
+    if (!id) return void aviso("⚠️ Não achei esse Pokémon.", true);
+    p[chave] = id; logo(); jaSalvo();
+  };
+  const lvl = el("input", { type: "number", min: 1, max: 100, value: p.lvl, title: "Nível", ariaLabel: "Nível" });
+  lvl.oninput = () => { const v = Math.round(+lvl.value); if (v >= 1 && v <= 100) { p.lvl = v; jaSalvo(); } };
+  lvl.onblur = () => { lvl.value = p.lvl; };
+  const brilho = el("button", { title: "Shiny", ariaLabel: "Shiny", className: p.shiny ? "liga" : "", onclick: () => { p.shiny = !p.shiny; brilho.className = p.shiny ? "liga" : ""; jaSalvo(); } }, "✨");
+  return el("div", { className: "poke" }, c, nome, lvl, brilho, aoTirar ? el("button", { title: "Tirar", ariaLabel: "Tirar", onclick: aoTirar }, "✕") : "");
+}
+const TIME_SIMPLES = new Set(["name", "prize", "sight", "party", "sprite", "perdeu"]);
+const podeLutar = (n) => n.sprite !== "ball" && (ehNovo(n) || (!importante(n) && Object.keys(n.trainer || {}).every((k) => TIME_SIMPLES.has(k)) && (n.trainer?.party || []).every((p) => DB.SPECIES[p.id])));
+const podeDar = (n) => n.sprite !== "ball" && (ehNovo(n) || !importante(n));
+/** a BATALHA e o PRESENTE da pessoa */
+function blocosDaGente(n) {
+  if (n.foraDoMapa) return [];
+  const e = entrada(), L = e.luta[n.id], P = e.presente[n.id], sai = [], l = el("div", { className: "linha" });
+  const cria = (t, f) => l.append(el("button", { className: "forte", onclick: () => { f(); salvarGente(); ficha(); } }, t));
+  const media = Math.max(5, ...gente(lugar).flatMap((q) => (q.trainer?.party || []).map((p) => p.lvl || 0)));
+  if (!L && podeLutar(n)) cria(n.trainer ? "⚔️ Mudar o time" : "⚔️ Fazer batalhar", () => {
+    const t = n.trainer;
+    e.luta[n.id] = t ? { nome: t.name, premio: t.prize || 100, ve: t.sight ?? 4, perdeu: "", time: t.party.map((p) => ({ id: p.id, lvl: p.lvl, shiny: !!p.shiny })) }
+      : { nome: nomeBoneco(n.aparencia || n.sprite).slice(0, 20), premio: media * 20, ve: 0, perdeu: "", time: [{ id: "snorlax", lvl: media }] };
+  });
+  if (!P && podeDar(n)) cria("🎁 Dar um presente", () => { e.presente[n.id] = { item: "poção", qty: 1 }; });
+  if (l.children.length) sai.push(l);
+  if (L) {
+    const nome = el("input", { value: L.nome, maxLength: 20, oninput: () => { L.nome = nome.value.toUpperCase(); jaSalvo(); } });
+    const premio = el("input", { type: "number", min: 1, max: 99999, value: L.premio, oninput: () => { const v = Math.round(+premio.value); if (v >= 1 && v <= 99999) { L.premio = v; jaSalvo(); } } });
+    const ve = el("select", { onchange: () => { L.ve = +ve.value; jaSalvo(); } }, ...[[0, "Só quando você conversa"], [4, "Quando te vê passar na frente"], [8, "Quando te vê de longe"]].map(([v, t]) => el("option", { value: v }, t)));
+    ve.value = L.ve > 4 ? 8 : L.ve > 0 ? 4 : 0;
+    const perdeu = el("textarea", { value: L.perdeu, maxLength: 300, oninput: () => { L.perdeu = perdeu.value.toUpperCase(); mostrar(L.perdeu); jaSalvo(); } });
+    sai.push(el("div", { className: "bloco" }, el("h3", {}, "⚔️ Batalha"), el("label", {}, "Nome", nome), el("label", {}, "Time (nome, nível, shiny)"),
+      ...L.time.map((p, i) => linhaPoke(p, "id", L.time.length > 1 ? () => { L.time.splice(i, 1); salvarGente(); ficha(); } : null)),
+      L.time.length < 6 ? el("button", { onclick: () => { L.time.push({ id: "snorlax", lvl: L.time.at(-1).lvl }); salvarGente(); ficha(); } }, "➕ Mais um Pokémon") : "",
+      el("label", {}, "Dinheiro que você ganha", premio), el("label", {}, "Quando ele desafia", ve), el("label", {}, "O que fala quando perde", perdeu),
+      el("div", { className: "linha" }, el("button", { onclick: () => { if (confirm("Tirar o time que você montou?")) { delete e.luta[n.id]; salvarGente(); ficha(); } } }, n.trainer && !ehNovo(n) ? "↩️ Voltar ao time do jogo" : "Não batalhar mais"))));
+  }
+  if (P) {
+    const tipo = el("select", { onchange: () => { e.presente[n.id] = { ...(tipo.value === "mon" ? { mon: "pikachu", lvl: 10 } : { item: "poção", qty: 1 }), fala: P.fala || [] }; salvarGente(); ficha(); } }, el("option", { value: "item" }, "Um item"), el("option", { value: "mon" }, "Um Pokémon"));
+    tipo.value = P.mon ? "mon" : "item";
+    const partes = [];
+    if (P.mon) partes.push(linhaPoke(P, "mon", null), el("div", { className: "peq" }, "O shiny só vem brilhando depois da missão do PIKACHU SHINY."));
+    else {
+      const item = el("select", { onchange: () => { P.item = item.value; jaSalvo(); } }, ...ITENS.map((t) => el("option", { value: t }, t.toUpperCase()))); item.value = P.item;
+      const qty = el("input", { type: "number", min: 1, max: 99, value: P.qty, oninput: () => { const v = Math.round(+qty.value); if (v >= 1 && v <= 99) { P.qty = v; jaSalvo(); } } });
+      partes.push(el("label", {}, "Qual", item), el("label", {}, "Quantos", qty));
+    }
+    const diz = el("textarea", { value: (P.fala || []).join("\n"), maxLength: 600, oninput: () => { P.fala = diz.value.toUpperCase().split("\n").filter((t) => t.trim()); mostrar(P.fala[0] || ""); jaSalvo(); } });
+    partes.push(el("label", {}, "O que fala na hora de dar", diz));
+    sai.push(el("div", { className: "bloco" }, el("h3", {}, "🎁 Presente"), el("div", { className: "peq" }, n.entala ? "Primeiro a pessoa entala. Conversa de novo e ela dá, uma vez só." : n.trainer ? "Vence e conversa de novo: aí a pessoa dá. Uma vez só." : "A pessoa dá na primeira conversa. Uma vez só."), tipo, ...partes,
+      el("div", { className: "linha" }, el("button", { onclick: () => { delete e.presente[n.id]; salvarGente(); ficha(); } }, "Não dar mais"))));
+  }
+  return sai;
+}
+/** abre o jogo do lado da pessoa, num perfil só de teste (não mexe no save) */
+function testar(n) {
+  const [x, y, dir] = [[0, 1, "up"], [1, 0, "left"], [-1, 0, "right"], [0, -1, "down"]].map(([a, b, d]) => [n.x + a, n.y + b, d]).find(([a, b]) => !podeFicar(a, b)) || [];
+  if (!dir) return void aviso("⚠️ Não tem lugar livre do lado dessa pessoa.", true);
+  open(`/?map=${lugar}&x=${x}&y=${y}&dir=${dir}&perfil=teste_site&starter=charizard:70`, "_blank");
+}
+function botoesDaGente(n) {
+  const e = GENTE[lugar] || {}, l = el("div", { className: "linha" }), b = (t, f) => l.append(el("button", { onclick: f }, t));
+  if (n.foraDoMapa) {
+    b("↩️ Trazer de volta", () => { const x = entrada(); x.fora = x.fora.filter((i) => i !== n.id); salvarGente(); ficha(); });
+    return [el("div", { className: "peq" }, "❌ Você tirou este personagem do jogo."), l];
+  }
+  b("🎭 Trocar personagem", () => { trocando = !trocando; ficha(); });
+  b("👣 Mudar de lugar", () => pedirLugar({ mover: n }, "Clica no chão onde a pessoa vai ficar."));
+  b("🔄 Virar", () => {
+    const x = entrada(), dir = { down: "left", left: "up", up: "right", right: "down" }[n.dir || "down"], q = x.novos.find((q) => q.id === n.id);
+    if (q) q.dir = dir; else x.lugar[n.id] = { x: n.x, y: n.y, dir };
+    salvarGente(); ficha();
+  });
+  if (ehNovo(n) || (!n.trainer && !importante(n))) b(n.entala ? "🕳️ Não entalar mais" : "🕳️ Entalar depois de conversar", () => {
+    const x = entrada(); x.entala = n.entala ? x.entala.filter((i) => i !== n.id) : [...x.entala, n.id]; salvarGente(); ficha();
+  });
+  if (!(n.aparencia || n.sprite).startsWith("mon:") && n.sprite !== "ball") b(n.largo ? "🥢 Voltar ao normal" : "🍔 Mais largo", () => {
+    const x = entrada(); x.largo = n.largo ? x.largo.filter((i) => i !== n.id) : [...x.largo, n.id]; salvarGente(); ficha();
+  });
+  b("🎮 Testar no jogo", () => testar(n));
+  b("❌ Tirar", async () => {
+    const x = entrada();
+    if (ehNovo(n)) {
+      if (!confirm("Apagar este personagem e as falas dele?")) return;
+      const mapa = lugar; x.novos = x.novos.filter((q) => q.id !== n.id); x.entala = x.entala.filter((i) => i !== n.id); x.largo = x.largo.filter((i) => i !== n.id); delete x.luta[n.id]; delete x.presente[n.id];
+      const k = mapa + "|" + n.id; clearTimeout(relogios[k]?.t); delete relogios[k];
+      delete FALAS[mapa]?.[n.id]; pessoa = null; fichaVazia();
+      await salvar(mapa, n.id); return void salvarGente();
+    }
+    if (importante(n) && !confirm("CUIDADO: este personagem faz uma coisa importante (loja, cura, missão ou insígnia). Sem ele a história pode travar!\n\nTirar mesmo assim? Dá pra trazer de volta aqui.")) return;
+    x.fora.push(n.id); salvarGente(); ficha();
+  });
+  const mexeu = !ehNovo(n) && (e.visual?.[n.id] || e.lugar?.[n.id]);
+  if (mexeu) b("↩️ Como era antes", () => { const x = entrada(); delete x.visual[n.id]; delete x.lugar[n.id]; salvarGente(); ficha(); });
+  if (!trocando) return [l];
+  return [l, el("div", { className: "peq" }, "Muda só a cara: loja, luta e missão continuam iguais."), ...galeria(n.aparencia || n.sprite, (s) => {
+    const x = entrada(), q = x.novos.find((q) => q.id === n.id);
+    if (q) q.sprite = s; else x.visual[n.id] = s;
+    trocando = false; salvarGente(); ficha();
+  })];
+}
+$("novo").onclick = () => {
+  pessoa = null; cancelar(); desenhar();
+  $("ficha").replaceChildren(el("h2", {}, "Quem vai entrar?"), el("p", { className: "peq" }, "Escolhe o personagem e depois clica no mapa."),
+    ...galeria(null, (s) => pedirLugar({ sprite: s }, `Clica no chão onde ${nomeBoneco(s)} vai ficar.`)));
+};
+
+// ----------------------------------------------------- escrever a fala
+const fichaVazia = () => $("ficha").replaceChildren(el("h2", {}, "👈 Clica numa pessoa"), el("p", { className: "peq" }, "Bolinha amarela: ainda tem a fala do jogo. Verde: já tem fala sua. Quadrado azul: porta, clica pra entrar. X vermelho: você tirou."));
+const minhas = () => FALAS[lugar]?.[pessoa.id] || [];
+function garantir() {
+  const m = (FALAS[lugar] ||= {});
+  return (m[pessoa.id] ||= [{ quando: "sempre", fala: [""], depois: [""] }]);
+}
+let relogios = {};
+function mudou() { const id = lugar, p = pessoa.id; aviso("Salvando..."); const k = id + "|" + p; clearTimeout(relogios[k]?.t); relogios[k] = { id, p, t: setTimeout(() => { delete relogios[k]; salvar(id, p); }, 500) }; }
+function aviso(t, ruim) { $("salvo").textContent = t; $("salvo").className = ruim ? "ruim" : ""; }
+async function salvar(mapa, id) {
+  try { localStorage.setItem("falas_copia", JSON.stringify(FALAS)); } catch {}
+  const cheias = (FALAS[mapa]?.[id] || []).filter((v) => [...v.fala, ...v.depois].some((t) => t.trim()));
+  try {
+    const r = await fetch("/__falas", { method: "POST", keepalive: true, body: JSON.stringify({ mapa, id, versoes: cheias }) });
+    if (!r.ok) throw new Error(r.status);
+    aviso("✅ Salvo no jogo");
+  } catch { aviso("❌ Não salvou. Abre o ./run.sh de novo e escreve mais uma letra.", true); }
+  listar(); desenhar();
+}
+addEventListener("pagehide", () => { if (relogioGente) salvarGente(relogioGente.mapa); for (const k in relogios) { clearTimeout(relogios[k].t); salvar(relogios[k].id, relogios[k].p); } });
+
+function ficha() {
+  const n = pessoa, vs = minhas(), v = vs[versao], F = $("ficha");
+  const foto = el("canvas", { width: 28, height: 34 }); foto.style.cssText = "width:56px;height:68px;image-rendering:pixelated";
+  const fc = foto.getContext("2d"); fc.imageSmoothingEnabled = false;
+  const pinta = () => { fc.clearRect(0, 0, 28, 34); retrato(fc, { sprite: n.aparencia || n.sprite, dir: "down", largo: n.largo }, 6, 17); };
+  pinta(); setTimeout(pinta, 400); setTimeout(pinta, 1500);
+  const chama = (q) => q.trainer?.name || (q.aparencia ? nomeBoneco(q.aparencia) : q.sprite.startsWith("mon:") ? q.sprite.slice(4) : q.sprite).toUpperCase();
+  const quem = chama(n), juntos = gente(lugar).filter((q) => q !== n && Math.abs(q.x - n.x) < 1 && Math.abs(q.y - n.y) < 1);
+  const vezes = ehNovo(n) ? 0 : repete[n.lines.join("|")];
+  const partes = [el("div", { className: "linha" }, foto, el("div", {}, el("h2", {}, quem),
+    el("div", { className: "peq" }, (n.trainer ? "Treinador: luta com você. " : "") + (vezes > 2 ? `Essa fala repete em ${vezes} pessoas!` : ""))))];
+  if (juntos.length) partes.push(el("div", { className: "peq" }, "No mesmo lugar (aparecem em outra hora):"), el("div", { className: "linha" }, ...juntos.map((q) => el("button", { onclick: () => escolher(q) }, chama(q)))));
+  partes.push(...botoesDaGente(n), ...blocosDaGente(n));
+  // as partes da história
+  vs.forEach((x, i) => partes.push(el("button", { className: "aba" + (i === versao ? " aberta" : ""), onclick: () => { versao = i; foco = null; ficha(); } }, (i ? "A partir de: " : "") + nomeMom(x.quando))));
+  if (!vs.length) partes.push(el("button", { className: "forte", onclick: () => { garantir(); versao = 0; foco = ["fala", 0]; ficha(); } }, "✏️ Escrever a fala"));
+  const sel = el("select", { onchange: () => {
+    const lista = garantir(), ordem = (q) => MOM.findIndex((m) => m.id === q);
+    lista.push({ quando: sel.value, fala: [""], depois: [""] });
+    lista.sort((a, b) => ordem(a.quando) - ordem(b.quando));
+    versao = lista.findIndex((x) => x.quando === sel.value); foco = ["fala", 0]; ficha();
+  } }, el("option", { value: "" }, "➕ Mudar a fala numa parte da história..."));
+  for (const g of [...new Set(MOM.map((m) => m.grupo))]) {
+    const og = el("optgroup", { label: g });
+    for (const m of MOM) if (m.grupo === g && !vs.some((x) => x.quando === m.id)) og.append(el("option", { value: m.id }, m.nome));
+    if (og.children.length) sel.append(og);
+  }
+  partes.push(el("div", { className: "linha" }, sel));
+  if (vs.length > 1) {
+    partes.push(el("div", { className: "peq" }, "Se mais de uma parte já aconteceu, vale a que está mais embaixo."));
+    const troca = (d) => { [vs[versao], vs[versao + d]] = [vs[versao + d], vs[versao]]; versao += d; mudou(); ficha(); };
+    partes.push(el("div", { className: "linha" }, el("button", { disabled: versao === 0, onclick: () => troca(-1) }, "▲ Subir"), el("button", { disabled: versao === vs.length - 1, onclick: () => troca(1) }, "▼ Descer"),
+      el("button", { onclick: () => { vs.splice(versao, 1); versao = 0; mudou(); ficha(); } }, "🗑️ Tirar esta parte")));
+  }
+  if (v) {
+    const previa = el("canvas", { id: "previa", width: 240, height: 50 });
+    partes.push(previa);
+    partes.push(...campo(v, "fala", n.trainer ? "Antes da batalha" : "Quando você conversa"));
+    partes.push(...campo(v, "depois", n.trainer ? "Depois que você vence" : "Se conversar de novo (pode deixar vazio)"));
+    partes.push(el("div", { className: "peq" }, "{NOME} vira o nome do jogador e {RIVAL} vira o nome do rival."));
+  }
+  partes.push(el("h3", {}, "Fala do jogo"), el("div", { className: "orig" }, ...[...n.lines, ...(n.afterLines ? ["(depois) " + n.afterLines.join(" / ")] : [])].map((t) => el("p", {}, t))));
+  partes.push(el("div", { className: "linha" }, el("button", { onclick: () => {
+    const x = garantir()[versao] || garantir()[0]; x.fala = [...n.lines]; x.depois = n.afterLines?.length ? [...n.afterLines] : [""]; mudou(); ficha();
+  } }, "Copiar pra mudar só um pedaço"), ...(vs.length ? [el("button", { onclick: () => {
+    if (!confirm("Apagar TODAS as falas que você escreveu pra esta pessoa?")) return;
+    FALAS[lugar][n.id] = []; versao = 0; mudou(); ficha();
+  } }, "Voltar pra fala do jogo")] : [])));
+  F.replaceChildren(...partes);
+  if (foco) { const t = F.querySelector(`[data-k="${foco[0]}${foco[1]}"]`); t?.focus(); }
+  if (v) mostrar(v[foco?.[0] || "fala"][foco?.[1] || 0] || "");
+}
+function campo(v, k, titulo) {
+  if (!v[k].length) v[k].push("");
+  const itens = v[k].map((t, i) => {
+    const ta = el("textarea", { value: t, maxLength: 600, placeholder: k === "fala" ? "ESCREVE AQUI..." : "", oninput: () => { v[k][i] = ta.value.toUpperCase(); mostrar(v[k][i]); mudou(); }, onfocus: () => { foco = [k, i]; mostrar(v[k][i]); } });
+    ta.dataset.k = k + i; ta.setAttribute("aria-label", `${titulo}, caixa ${i + 1}`);
+    return el("div", { className: "caixa" }, ta, ...(v[k].length > 1 ? [el("button", { title: "Tirar esta caixa", ariaLabel: "Tirar esta caixa", onclick: () => { v[k].splice(i, 1); foco = null; mudou(); ficha(); } }, "✕")] : []));
+  });
+  return [el("h3", {}, titulo), ...itens, el("button", { onclick: () => { v[k].push(""); foco = [k, v[k].length - 1]; ficha(); } }, "➕ Outra caixa de fala")];
+}
+/** como fica na caixa do jogo */
+function mostrar(t) {
+  const c = $("previa"); if (!c) return;
+  const linhas = wrapText(t.replace(/\{NOME\}/gi, "CAIO").replace(/\{RIVAL\}/gi, DB.RIVAL?.nome || "AZUL").replace(/^\[[a-z]+(:[^\]]*)?\]\s*/i, "") || " ", 37);
+  const pags = Math.ceil(linhas.length / 3);
+  c.height = pags * 50;
+  const g = c.getContext("2d");
+  for (let p = 0; p < pags; p++) {
+    panel(g, 2, p * 50 + 1, 236, 48);
+    linhas.slice(p * 3, p * 3 + 3).forEach((l, i) => drawText(g, l, 10, p * 50 + 8 + i * 12, PAL.ink));
+  }
+}
+
+$("busca").oninput = listar;
+$("mais").onclick = () => { zoom = Math.min(5, zoom + 1); desenhar(); };
+$("menos").onclick = () => { zoom = Math.max(1, zoom - 1); desenhar(); };
+$("proxima").onclick = () => {
+  const ids = lugares.map(([id]) => id), i0 = Math.max(0, ids.indexOf(lugar));
+  for (let k = 0; k <= ids.length; k++) {
+    const id = ids[(i0 + k) % ids.length], g = gente(id), de = k === 0 && pessoa ? g.indexOf(pessoa) + 1 : 0;
+    const n = g.slice(de).find((n) => !minha(id, n) && !n.foraDoMapa);
+    if (n) return id === lugar ? escolher(n, true) : abrir(id, n);
+  }
+};
+// falas.html#lugar ou #lugar/pessoa abre direto ali
+const [inicio, quemHash] = decodeURIComponent(location.hash.slice(1)).split("/");
+abrir(nomes[inicio] ? inicio : nomes.pallet ? "pallet" : lugares[0][0], quemHash && nomes[inicio] ? gente(inicio).find((n) => n.id === quemHash) : null);
+setInterval(desenhar, 700);     // os desenhos vão chegando aos poucos
+window.falasSite = { gente, abrir, escolher, FALAS, lugares };
+</script>
+</html>

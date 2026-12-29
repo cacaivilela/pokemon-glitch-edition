@@ -2,7 +2,7 @@
 //
 // A batalha de um contra um (src/scenes/battle.js) foi escrita inteira em volta
 // de "o meu" e "o dele": `this.mine`, `this.foe`, uma caixa de cada lado. Dobrar
-// isso lá dentro seria mexer em raid, pokésave, captura, MEGA e GLITCHBOOSTER
+// isso lá dentro seria mexer em raid, captura, MEGA e GLITCHBOOSTER
 // de uma vez só — então a batalha em grupo é uma cena própria, e o que as duas
 // dividem é o MOTOR (src/systems/battle-engine.js), as cutscenes de golpe, as
 // habilidades e as regras de prêmio e derrota, que aqui são as mesmas.
@@ -25,6 +25,7 @@ import { trainerArt, adiantarMons } from "../core/sprites.js";
 import { Input } from "../core/input.js";
 import { Audio2 } from "../core/audio.js";
 import { panel, drawText, cursor, bar, hpColor, fade, PAL, LINE_H } from "../core/gfx.js";
+import { simboloTipo } from "../core/simbolotipo.js";
 import { Dialogue } from "../systems/dialogue.js";
 import { Glitch } from "../systems/glitchfx.js";
 import { cenaDoGolpe } from "../systems/cutscenes.js";
@@ -821,6 +822,8 @@ export class GrupoBattleScene {
       this.st.money += prize;
       if (this.npcKey) (this.st.npcState[this.npcKey] ||= {}).defeated = true;
       await this.say(`VOCÊ DERROTOU ${this.trainer.name}!`);
+      // o que ele fala quando perde (escrito no site falas.html)
+      if (this.trainer.perdeu) await this.say(`${this.trainer.name}: ${this.trainer.perdeu.replace(/\{NOME\}/g, String(this.st.player?.name || "VOCÊ").toUpperCase())}`);
       await this.say(`VOCÊ GANHOU $${prize}!`);
       // A CÂMERA DO ROTOMFONE (src/systems/fotos.js)
       { const foto = fotoDaLuta(this.st, this.trainer); if (foto) await this.say(foto.tipo === "campeao" ? FOTO_TEXTO.campeao : FOTO_TEXTO.luta); }
@@ -1269,7 +1272,8 @@ export class GrupoBattleScene {
       const sel = mon.moves[m.index];
       const d = DB.MOVES[sel.id];
       drawText(ctx, `PP ${sel.pp}/${sel.ppMax}`, 10, 140, PAL.ink2);
-      drawText(ctx, d.type, 80, 140, DB.TYPE_COLOR?.[d.type] || PAL.ink2);
+      simboloTipo(ctx, d.type, 66, 138, 14);
+      drawText(ctx, d.type, 84, 140, DB.TYPE_COLOR?.[d.type] || PAL.ink2);
       const esp = DB.ESPALHA?.[sel.id];
       drawText(ctx, esp ? "ÁREA" : d.power ? `PWR ${d.power}` : "STATUS", 170, 140, esp ? "#e0524a" : PAL.ink2);
       if (this.zArmado) drawText(ctx, "Z!", 214, 116, "#ffd166", { shadow: "#7a4a10" });
