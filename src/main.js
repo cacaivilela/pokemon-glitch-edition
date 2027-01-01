@@ -487,6 +487,15 @@ if (q.has("subterraneo") && !q.has("map")) {
 if (q.has("fantasmas") && !q.has("map")) {
   for (const [k, v] of [["map", "pokemon_tower_2f"], ["x", "16"], ["y", "8"], ["dir", "left"], ["starter", "charmander:20"]]) if (!q.has(k)) q.set(k, v);
 }
+// ?pancudo=1 -> em FLORIPACHIRISU, do lado do CARA MAIS PESADO DO MUNDO já com a medalha
+if (q.has("pancudo") && !q.has("map")) {
+  for (const [k, v] of [["map", "floripa"], ["x", "17"], ["y", "13"], ["dir", "right"], ["starter", "pikachu:30"]]) if (!q.has(k)) q.set(k, v);
+}
+// ?esgoto=pewter -> dentro do ESGOTO, com a água subindo e SEM selvagens
+// (&selvagens=1 solta eles)
+if (q.has("esgoto") && !q.has("map")) {
+  for (const [k, v] of [["map", "esgoto_" + (q.get("esgoto") || "pewter")], ["starter", "pikachu:20"]]) if (!q.has(k)) q.set(k, v);
+}
 // ?metas=1 -> na ROTA 1 com metas de exemplo (menu START → METAS)
 if (q.has("metas") && !q.has("map")) {
   for (const [k, v] of [["map", "route1"], ["starter", "charmander:20"], ["party", "pikachu:20"]]) if (!q.has(k)) q.set(k, v);
@@ -1092,6 +1101,12 @@ if (q.has("map") || q.has("battle") || q.has("era") || q.has("letsgo")) {
   if (q.get("mts")) {
     for (const it of nomesDasMaquinas()) game.state.items[it] = Math.max(1, game.state.items[it] || 0);
   }
+  if (q.has("pancudo")) { game.state.flags.crateraCerulean = game.state.flags.furoCentro = true; delete game.state.flags.pancudoVoltou; game.state.panca = { t: 9999 };
+    // ?pancudo=2 -> já caiu e os MACHOPS já consertaram: vem o KABOOM
+    if (q.get("pancudo") === "2") { Object.assign(game.state.panca, { premio: true, fimT: 900 }); game.state.flags.pancudoVoltou = true; }
+    delete game.state.flags.pancudoBoom; delete game.state.npcState["floripa.povo0"]; }
+  // ?esgoto: a trava dos selvagens (o mesmo /SEMSELVAGEM do chat)
+  if (q.has("esgoto")) (game.state.comandos ||= {}).semselvagem = !q.has("selvagens");
   // ?pesquisa=1 -> as MISSÕES DA POKÉDEX: PIKACHU completo, CHARMANDER pela metade
   if (q.get("pesquisa")) {
     const st = game.state;
@@ -1712,6 +1727,18 @@ function frame(now) {
   // na GLITCH DIMENSION, cores parecidas se juntam: o jogador derrete no chão
   if (Opcoes.get("suave")) suavizar(buffer, Opcoes.get("suave"), game.state?.player?.map === "glitchdim" ? TOL_GLITCH : 0);
   Glitch.render(dctx, buffer);
+  // OPÇÕES -> SCANLINES -> TELA ANTIGA: a grade e a cor lavada de um portátil velho
+  if (Opcoes.get("telaAntiga")) {
+    const w = dctx.canvas.width, h = dctx.canvas.height, px = w / 240;
+    dctx.save();
+    dctx.fillStyle = "rgba(176,180,132,0.22)"; dctx.fillRect(0, 0, w, h);
+    if (px >= 2) {
+      dctx.fillStyle = "rgba(30,34,20,0.16)";
+      for (let x = 1; x <= 240; x++) dctx.fillRect(Math.round(x * px) - 1, 0, 1, h);
+      for (let y = 1; y * px <= h; y++) dctx.fillRect(0, Math.round(y * px) - 1, w, 1);
+    }
+    dctx.restore();
+  }
   // o FPS de verdade no canto, quando a opção não está no 60 de sempre
   if (alvo !== 60 && !game.debug) {
     const txt = `${fps} FPS`;
@@ -1740,5 +1767,16 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") gravarSaindo();
 });
 window.game = game;
+// ?cartucho=1 (com ?map=quarto): abre direto o CARTUCHO VERMELHO na TV (src/scenes/cartucho.js)
+if (new URLSearchParams(location.search).has("cartucho")) {
+  const espera = setInterval(() => {
+    const cena = game.scenes?.top;
+    if (!cena?.jogarCartucho || cena.fadeDir || cena.dlg?.active) return;
+    clearInterval(espera);
+    game.state.items["cartucho vermelho"] = 1;
+    game.state.flags.cartucho = "achado";
+    cena.jogarCartucho();
+  }, 200);
+}
 window.Assets = Assets;
 window.DB = DB;

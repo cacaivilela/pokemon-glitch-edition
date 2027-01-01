@@ -22,7 +22,11 @@ const PADRAO = {
   // segundo a tela é desenhada (o jogo em si anda sempre a 60 por segundo)
   fps: 60,
   // O DESENHO DOS MAPAS de fora: "gen4" (assets/maps/gen4) ou "firered"
-  mapas: "gen4",
+  mapas: "firered",
+  // O ESTILO DAS MÚSICAS: "firered", "gb" ou "switch" (src/core/estilomusica.js)
+  musicas: "firered",
+  // A TELA ANTIGA: grade de pixels e cor lavada (OPÇÕES -> SCANLINES)
+  telaAntiga: false,
 };
 export const FPS_OPCOES = [30, 60, 120, 144, 240, 500, 1000, 2000];
 

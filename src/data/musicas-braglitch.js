@@ -74,7 +74,8 @@ const DRUM = (vol, padrao, n) => ({ wave: "bateria", vol, notes: rep(bat(padrao)
 
 /** monta a música: melodia A+B, a progressão inteira e o resto */
 function musica(bpm, prog, faixas) {
-  return { bpm, tracks: faixas.map((f) => (typeof f === "function" ? f(prog) : f)) };
+  // `prog` fica junto: é dela que a orquestra (tools/faixas/orquestra.mjs) tira as cordas
+  return { bpm, prog, tracks: faixas.map((f) => (typeof f === "function" ? f(prog) : f)) };
 }
 
 // ======================================================== AS CIDADES

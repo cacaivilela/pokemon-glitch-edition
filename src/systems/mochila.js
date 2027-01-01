@@ -8,6 +8,7 @@ import { seguravel } from "./segurar.js";
 import { bolaPorItem } from "../data/bolas.js";
 import { PEDRA_BUGADA } from "../data/pedra-bugada.js";
 import { ehMaquina } from "./maquinas.js";
+import { CARTUCHO } from "../data/cartucho.js";
 
 /** os ITENS-CHAVE: os que não se gastam (uma lista feita na hora, porque eles
  *  moram espalhados pelos dados de cada coisa) */
@@ -16,7 +17,7 @@ function chaves() {
     DB.BICICLETA?.item, DB.FUSAO?.item, DB.MEGA_ANEL, DB.GUIA_VOID?.item, DB.PURIFICADOR?.item,
     DB.KIT_BASE, DB.CUIA?.item, DB.CONECTADOR?.item, DB.CATALOGO_ROTOM?.item, DB.CUBO_ZYGARDE?.item, DB.GUARDA_ROUPA?.item,
     DB.POKEBLOCOS?.ESTOJO, DB.VINCULO?.cristal?.item, PEDRA_BUGADA?.item, DB.CRISTAL?.item,
-    "picareta", "visor de cardumes", "pokédex", "amuleto brilhante",
+    CARTUCHO.item, "picareta", "visor de cardumes", "pokédex", "amuleto brilhante",
     "raiz do torterra",          // a montaria do TORTERRA GIGANTE (src/data/ilha-torterra.js)
     ...(DB.PANDEIROS || []).map((p) => p.item),
     ...(DB.PEDRAS_BRAG || []).map((p) => p.item),

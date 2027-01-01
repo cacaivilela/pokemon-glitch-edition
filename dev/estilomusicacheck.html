@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- CONFERE OS ESTILOS DE MÚSICA: toca cada uma no estilo ?musicas=, mede o volume
+     e confere se tocou a gravação certa. ?parte=0&de=2 divide. Sai em dev/captures/estilo_*.log -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>estilos</title></head><body><pre id="log"></pre>
+<script type="module">
+import { Audio2 } from "/src/core/audio.js";
+import { DB } from "/src/data/index.js";
+import { gravacaoDe, estiloMusica } from "/src/core/estilomusica.js";
+import { FAIXAS } from "/src/data/faixas-musica.js";
+const q = new URLSearchParams(location.search), parte = +(q.get("parte") || 0), de = +(q.get("de") || 1), e = estiloMusica();
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const an = Audio2.medidorMusica(true), buf = new Float32Array(an.fftSize), saida = {};
+let nomes = [...Object.keys(FAIXAS.fr), "frSeviiRota", "frLiderAparece", ...Object.keys(FAIXAS.brag), "mataDoSaci"];
+if (q.has("chip")) nomes = nomes.filter((n) => !gravacaoDe(n));
+nomes = nomes.filter((n, i) => i % de === parte);
+for (const n of nomes) {
+  Audio2.playMusic(n, DB.MUSIC[n]); await espera(700);
+  let s = 0, c = 0; const fim = performance.now() + +(q.get("ms") || 1500);
+  while (performance.now() < fim) { an.getFloatTimeDomainData(buf); for (const x of buf) s += x * x; c += buf.length; await espera(40); }
+  saida[n] = [+Math.sqrt(s / c).toFixed(4), gravacaoDe(n)?.arquivo.slice(13, 25) || "jogo", Audio2.estaTocando(n), Audio2.musicaAtual === DB.MUSIC[n]];
+  Audio2.stopLoop(); await espera(120);
+}
+await fetch("/__capture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `estilo_${e}_${parte}`, dataUrl: "", log: JSON.stringify(saida) }) });
+document.getElementById("log").textContent = "PRONTO";
+</script></body></html>

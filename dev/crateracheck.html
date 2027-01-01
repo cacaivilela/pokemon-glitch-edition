@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><!-- confere a CRATERA de Cerulean, em tempo real; dev/captures/crateracheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=testecratera&esgoto=cerulean"; let c, w = f.contentWindow;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(30); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.enchente, 20000); w = f.contentWindow; w.addEventListener("error", (m) => L.push("ERRO js " + m.message));
+const foto = (n) => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "crat_" + n, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+const cala = async () => { for (let i = 0; i < 30 && c.dlg.active; i++) { for (const t of ["keydown", "keyup"]) { w.dispatchEvent(new w.KeyboardEvent(t, { code: "KeyZ", key: "z", bubbles: true })); await esp(80); } } };
+try {
+  const p = c.st.player, e = c.enchente; Object.assign(p, { x: 13, y: 15, dir: "left" }); c.sub = null; c.snapCamera();
+  e.t = 28; e.semAr = 0;
+  ok("ele afunda e começa a cena", await ate(() => e.cena > 0, 8000), "t=" + e.t.toFixed(1));
+  await ate(() => e.cena > 1.2, 4000); await foto(0); await ate(() => e.cena > 2.3, 4000); await foto(1); await ate(() => e.cena > 4.9, 6000); await foto(2); await ate(() => e.cena > 5.8, 6000); await foto(3);
+  ok("acaba e fala", await ate(() => c.dlg.active, 8000)); ok("ele sumiu", !c.npcsHere().some((n) => n.id === "nao_sabe_nadar" && !c.st.npcState["esgoto_cerulean.nao_sabe_nadar"]?.hidden));
+  ok("água escoou", Math.max(...e.niveis.values()) <= 1, "max " + Math.max(...e.niveis.values()));
+  await cala(); await esp(200); await foto(4);
+  Object.assign(p, { x: 12, y: 15, dir: "left" }); c.sub = null; w.dispatchEvent(new w.KeyboardEvent("keydown", { code: "ArrowLeft", key: "ArrowLeft", bubbles: true }));
+  ok("andando pra ela, cai", await ate(() => e.queda > 0, 4000), `${p.x},${p.y}`); w.dispatchEvent(new w.KeyboardEvent("keyup", { code: "ArrowLeft", key: "ArrowLeft", bubbles: true }));
+  await ate(() => e.queda > 3.8, 5000); await foto(5);
+  ok("CHEGA no centro da Terra", await ate(() => p.map === "centro_da_terra" && !c.fadeDir, 9000), p.map); await esp(2500); await foto(6);
+  for (let i = 0; i < 300; i++) c.nascerT = 0; c.st.comandos.semselvagem = false; await esp(3500); ok("selvagens fósseis", c.selvagens.length > 0, c.selvagens.map((s) => s.mon?.species).join()); await foto(7);
+  c.selvagens = []; c.st.comandos.semselvagem = true; Object.assign(p, { x: 7, y: 11, dir: "left" }); c.sub = null; c.justWarped = false; c.tryStep("left");
+  ok("jato sobe pro esgoto", await ate(() => p.map === "esgoto_cerulean" && !c.fadeDir, 5000), `${p.x},${p.y}`); await esp(400);
+  ok("cratera continua, só poça", c.enchente?.teto === 1 && c.enchente.queda == null); ok("dá pra andar", !c.blocked(p.x + 1, p.y));
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "crateracheck", dataUrl: "", log: L.join("\n") }) });
+</script>

@@ -1,5 +1,6 @@
 // Todos os graficos sao gerados em runtime (nenhum arquivo de imagem).
 // Trocar por PNGs depois e so mudar Assets.tiles / Assets.mons.
+import { pintarEsgoto, pintarCentro } from "./esgotoarte.js";
 import { pintarCaraDitto } from "../systems/caraditto.js";
 import { makeRng } from "./rng.js";
 import { FR_BLOCOS, FR_CORES } from "./fr-blocos.js";
@@ -3247,6 +3248,9 @@ export const Assets = {
    *  APAGÃO deixou: um pixel ou outro que não voltou da cor certa. */
   braglitchArt(geo, seed = 5501) {
     if (["caverna", "fonte", "subterraneo"].includes(geo.tema)) return this.cavernaArt(geo, seed);
+    // o ESGOTO: src/core/esgotoarte.js (e src/systems/esgoto.js repinta com a água subindo)
+    if (geo.tema === "centro") { const { cv, ctx } = makeCanvas(geo.planta[0].length * 16, geo.planta.length * 16); pintarCentro(ctx, geo.planta); return cv; }   // o CENTRO DA TERRA
+    if (geo.tema === "esgoto") { const { cv, ctx } = makeCanvas(geo.planta[0].length * 16, geo.planta.length * 16); pintarEsgoto(ctx, geo.planta); return cv; }
     if (geo.tema === "areazero") return this.areaZeroArt(geo, seed);
     // a SALA DA LIGA DE BRAGLITCH: quem desenha é src/systems/ligabrag.js (muda de forma)
     // a ÁRVORE OCA: quem desenha é src/systems/arvoreoca.js

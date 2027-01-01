@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><!-- confere a PANÇA ENTALADA; dev/captures/entaladocheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=te" + Math.random().toString(36).slice(2, 10) + "&map=floripa&x=17&y=13&dir=right&starter=pikachu:30"; let c, w;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(25); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.map, 20000); w = f.contentWindow; w.addEventListener("error", (m) => L.push("ERRO js " + m.message)); const p = () => c.st.player, P = () => c.st.panca;
+let k = 0; const foto = () => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "ent_" + k++, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+const z = async () => { for (const t of ["keydown", "keyup"]) { w.dispatchEvent(new w.KeyboardEvent(t, { code: "KeyZ", key: "z", bubbles: true })); await esp(60); } }, cala = async () => { for (let i = 0; i < 50 && c.dlg.active; i++) await z(); };
+try {
+  (c.st.comandos ||= {}).semselvagem = true; c.dlg.active = false; c.st.flags.furoCentro = true; c.st.panca = { t: 9999 }; await esp(700); for (let i = 0; i < 8 && !c.dlg.active; i++) { await z(); await esp(120); } ok("fala", c.dlg.active);
+  for (let i = 0; i < 60 && P().fimT == null; i++) await z(); ok("depois da conversa o chão abre", P().fimT != null, "sobras " + c.st.items.sobras);
+  await ate(() => P().fimT > 0.8, 4000); await foto(); await ate(() => P().fimT > 2.2, 4000); await foto(); ok("entalado", P().fimT < 3.3); await ate(() => P().fimT > 3.6, 4000); await foto();
+  ok("caiu e fala", await ate(() => c.dlg.active, 4000)); await esp(3500); await z(); await esp(3500); await foto(); await cala(); ok("ele sumiu, ficou o buraco", !c.npcsHere().some((n) => n.chegou) && c.npcsHere().some((n) => n.buraco)); ok("não pisa no buraco", c.blocked(18, 13));
+  const m = () => c.npcsHere().filter((n) => n.machop); ok("machops vêm", await ate(() => m().filter((n) => n.martela).length >= 2, 14000), m().length + ""); await esp(2500); await foto();
+  ok("fecham o buraco", await ate(() => !c.npcsHere().some((n) => n.buraco), 12000)); await esp(300); await foto(); ok("dá pra pisar", !c.blocked(18, 13) || m().length > 0);
+  ok("vão embora", await ate(() => !m().length, 9000));
+  Object.assign(p(), { map: "centro_da_terra", x: 9, y: 11, dir: "left" }); c.sub = null; c.afterTravel(); await esp(900); await z(); ok("está no centro de novo", c.npcsHere().some((n) => n.id === "voltou_pro_centro") && c.dlg.active); await esp(900); await foto();
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "entaladocheck", dataUrl: "", log: L.join("\n") }) });
+</script>

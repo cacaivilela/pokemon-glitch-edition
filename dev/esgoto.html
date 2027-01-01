@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- O PROJETO DO ESGOTO (o CAIO: "eu vou projetar o esgoto de pewter"): pinta a planta
+     com o mouse. SALVAR → dev/captures/esgoto_<cidade>.log (a planta) e .png. ?cidade=pewter -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Esgoto — projeto</title>
+<style>
+  body { margin:0; background:#0e1415; color:#dfe8e4; font:15px system-ui,sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #lado { width:270px; padding:14px; background:#182022; overflow:auto; box-sizing:border-box; flex:none; }
+  h1 { font-size:19px; margin:0 0 4px; } h1 b { color:#9fd486; } p { margin:4px 0 10px; color:#93a39e; font-size:13px; line-height:1.4; }
+  .f { display:flex; align-items:center; gap:10px; width:100%; margin:3px 0; padding:5px 8px; background:#222d2f; color:inherit; border:2px solid transparent; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; text-align:left; }
+  .f.on { border-color:#9fd486; background:#2b3d35; } .f canvas { width:32px; height:32px; image-rendering:pixelated; flex:none; } .f small { margin-left:auto; color:#7d8f89; }
+  .l { display:flex; gap:6px; margin:8px 0; flex-wrap:wrap; } .l button, .l input { font:inherit; font-size:14px; padding:7px 10px; border-radius:8px; border:1px solid #3a4a4b; background:#222d2f; color:inherit; cursor:pointer; }
+  .l button.on { border-color:#9fd486; } .l input { width:52px; cursor:text; } #pe { position:sticky; bottom:-14px; background:#182022; padding:8px 0 12px; } #salvar { width:100%; font:inherit; color:#fff; border-radius:8px; border:1px solid; cursor:pointer; background:#3f7d3a; border-color:#6fbf62; font-weight:bold; padding:11px; }
+  textarea { width:100%; box-sizing:border-box; height:110px; background:#0e1415; color:inherit; border:1px solid #3a4a4b; border-radius:8px; padding:8px; font:inherit; font-size:14px; }
+  #area { flex:1; overflow:auto; padding:18px; } #tela { image-rendering:pixelated; cursor:crosshair; box-shadow:0 0 0 2px #3a4a4b; display:block; } #aviso { font-size:14px; color:#ffd66a; }
+</style></head><body>
+<div id="lado"><h1>🕳️ ESGOTO DE <b id="nome"></b></h1><p>Pinte com o mouse. Botão direito põe parede de volta.</p>
+<div id="pecas"></div>
+<div class="l"><button id="pincel" class="on">✏️ Pincel</button><button id="caixa">⬛ Caixa</button><button id="desfaz">↩️ Desfazer</button></div>
+<div class="l">Tamanho <input id="w" type="number" min="12" max="60"> x <input id="h" type="number" min="10" max="50"></div>
+<div class="l"><button id="menos">🔍−</button><button id="mais">🔍+</button></div>
+<p>Suas ideias: que Pokémon moram aqui, quem é a pessoa, qual é o chefão, que itens...</p><textarea id="ideias"></textarea>
+<div id="pe"><button id="agua" style="width:100%;font:inherit;color:#fff;background:#2a5f3a;border:1px solid #79b866;border-radius:8px;padding:9px;margin-bottom:6px;cursor:pointer">🌊 ABRIR OS CANOS</button><div id="nivel" style="font-size:13px;color:#b9dc9a"></div><button id="salvar">💾 SALVAR</button><div id="aviso"></div></div></div>
+<div id="area"><canvas id="tela"></canvas></div>
+<script type="module">
+import { pintarEsgoto } from "/src/core/esgotoarte.js";
+import { planoDaEnchente, niveisAte, lamaAte, fimDaEnchente, ENCHENTE } from "/src/systems/enchente.js";
+const $ = (i) => document.getElementById(i), cid = (new URLSearchParams(location.search).get("cidade") || "pewter").replace(/[^a-z_]/g, ""), CH = "pge.esgoto." + cid;
+$("nome").textContent = cid.toUpperCase().replace("_", " ");
+const PECAS = [["." , "Chão"], ["#", "Parede"], ["E", "Parede de terra"], ["~", "Água do esgoto"], ["=", "Ponte"], ["W", "Passagem d'água"], [",", "Lodo (Pokémon)"], ["q", "Escada de sair"], ["T", "Cano jorrando"], ["l", "Lampião"], ["o", "Entulho"], ["B", "Barril"], ["*", "Item"], ["@", "Pessoa"], ["!", "Chefão"]];
+const vazio = (w, h) => { const g = Array.from({ length: h }, () => Array(w).fill("#")); for (let y = h - 6; y < h - 2; y++) for (let x = (w >> 1) - 2; x < (w >> 1) + 3; x++) g[y][x] = "."; g[h - 5][w >> 1] = "q"; return g; };
+let g = vazio(30, 22), sel = ".", modo = "pincel", zoom = 2, volta = [], cheios = null, lama = null, relogio = 0, de = null, ate = null, cor = null;
+const abre = (o) => { if (o?.planta?.length) { g = o.planta.map((l) => [...l]); $("ideias").value = o.ideias || ""; return true; } };
+try { if (!abre(JSON.parse(localStorage.getItem(CH)))) { const r = await fetch(`/dev/captures/esgoto_${cid}.log`); if (r.ok) abre(JSON.parse(await r.text())); } } catch {}
+const linhas = () => g.map((l) => l.join("")), guarda = () => localStorage.setItem(CH, JSON.stringify({ planta: linhas(), ideias: $("ideias").value }));
+const tela = $("tela"), ctx = tela.getContext("2d");
+function pinta() {
+  const h = g.length, w = g[0].length; if (tela.width !== w * 16 || tela.height !== h * 16) { tela.width = w * 16; tela.height = h * 16; }
+  tela.style.width = w * 16 * zoom + "px"; $("w").value = w; $("h").value = h;
+  pintarEsgoto(ctx, linhas(), true, cheios, lama);
+  ctx.fillStyle = "rgba(255,255,255,.07)"; for (let x = 1; x < w; x++) ctx.fillRect(x * 16, 0, 1, h * 16); for (let y = 1; y < h; y++) ctx.fillRect(0, y * 16, w * 16, 1);
+  if (de && modo === "caixa") { const [a, b, c, d] = canto(); ctx.strokeStyle = "#ffd66a"; ctx.lineWidth = 2; ctx.strokeRect(a * 16, b * 16, (c - a + 1) * 16, (d - b + 1) * 16); }
+}
+const canto = () => [Math.min(de.x, ate.x), Math.min(de.y, ate.y), Math.max(de.x, ate.x), Math.max(de.y, ate.y)];
+const onde = (e) => { const r = tela.getBoundingClientRect(); return { x: Math.max(0, Math.min(g[0].length - 1, Math.floor((e.clientX - r.left) / 16 / zoom))), y: Math.max(0, Math.min(g.length - 1, Math.floor((e.clientY - r.top) / 16 / zoom))) }; };
+// a beirada é sempre parede
+const poe = (x, y, c) => { if (x > 0 && y > 0 && x < g[0].length - 1 && y < g.length - 1) { if (c === "q") g.forEach((l) => l.forEach((v, i) => { if (v === "q") l[i] = "."; })); g[y][x] = c; } };
+const lembra = () => { volta.push(linhas()); if (volta.length > 80) volta.shift(); };
+tela.oncontextmenu = (e) => e.preventDefault();
+tela.onpointerdown = (e) => { seca(); tela.setPointerCapture(e.pointerId); lembra(); cor = e.button === 2 ? "#" : sel; de = ate = onde(e); if (modo === "pincel") poe(de.x, de.y, cor); pinta(); };
+tela.onpointermove = (e) => { if (!de) return; const p = onde(e), n = Math.max(Math.abs(p.x - ate.x), Math.abs(p.y - ate.y), 1); if (modo === "pincel") for (let k = 0; k <= n; k++) poe(Math.round(ate.x + (p.x - ate.x) * k / n), Math.round(ate.y + (p.y - ate.y) * k / n), cor); ate = p; pinta(); };
+tela.onpointerup = () => { if (!de) return; if (modo === "caixa") { const [a, b, c, d] = canto(); for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) poe(x, y, cor); } de = null; guarda(); pinta(); };
+// TESTAR A ENCHENTE: a água sai dos canos (bem mais rápido que no jogo); mexeu no mapa, seca
+const seca = () => { clearInterval(relogio); relogio = 0; cheios = lama = null; $("agua").textContent = "🌊 ABRIR OS CANOS"; $("nivel").textContent = ""; };
+$("agua").onclick = () => {
+  if (cheios) { seca(); return pinta(); }
+  const plano = planoDaEnchente(linhas()), ordem = plano.enche, fim = fimDaEnchente(plano);
+  if (!ordem.size) { $("nivel").textContent = "Nenhum cano jorrando no chão ainda. Ponha um CANO numa parede com chão embaixo!"; return; }
+  let p = 0; cheios = new Map(); $("agua").textContent = "🛑 FECHAR OS CANOS";
+  relogio = setInterval(() => { p++; cheios = niveisAte(plano, p); lama = lamaAte(plano, p); { const c = [0, 0, 0, 0, 0]; for (const n of cheios.values()) c[n]++; $("nivel").textContent = `Poça ${c[1]} · Canela ${c[2]} · Cintura ${c[3]} · CHEIO ${c[4]} (sem ar!) — no jogo: ${Math.round(p * ENCHENTE.passo)} s`; } if (p >= fim) clearInterval(relogio); pinta(); }, 150);
+};
+const desfaz = () => { seca(); const v = volta.pop(); if (v) { g = v.map((l) => [...l]); guarda(); pinta(); } };
+$("desfaz").onclick = desfaz; addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "z" && e.target.tagName !== "TEXTAREA") { e.preventDefault(); desfaz(); } });
+for (const m of ["pincel", "caixa"]) $(m).onclick = () => { modo = m; $("pincel").classList.toggle("on", m === "pincel"); $("caixa").classList.toggle("on", m === "caixa"); };
+$("mais").onclick = () => { zoom = Math.min(4, zoom + 0.5); pinta(); }; $("menos").onclick = () => { zoom = Math.max(1, zoom - 0.5); pinta(); };
+const muda = () => { seca(); const w = Math.max(12, Math.min(60, +$("w").value || 30)), h = Math.max(10, Math.min(50, +$("h").value || 22)); lembra(); g = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (x && y && x < w - 1 && y < h - 1 && g[y]?.[x]) || "#")); guarda(); pinta(); };
+$("w").onchange = $("h").onchange = muda; $("ideias").oninput = guarda;
+for (const [c, nome] of PECAS) {
+  const b = document.createElement("button"), cv = document.createElement("canvas"), t = document.createElement("canvas"); b.className = "f" + (c === sel ? " on" : ""); cv.width = cv.height = 16; t.width = t.height = 48;
+  const f = "#TlE".includes(c) ? "." : c === "~" || c === "=" ? "~" : "."; pintarEsgoto(t.getContext("2d"), [f.repeat(3), f + c + f, f.repeat(3)], true); cv.getContext("2d").drawImage(t, -16, -16);
+  b.append(cv, nome); b.onclick = () => { sel = c; document.querySelectorAll(".f").forEach((q) => q.classList.toggle("on", q === b)); }; $("pecas").append(b);
+}
+/** o que não dá pra alcançar a pé saindo da escada */
+function confere() {
+  const plano = planoDaEnchente(linhas()), enche = plano.enche; let secas = 0; g.forEach((l, y) => l.forEach((c, x) => { if (c === "W" && !enche.has(`${x},${y}`)) secas++; }));
+  const q = []; g.forEach((l, y) => l.forEach((c, x) => { if (c === "q") q.push([x, y]); })); if (!q.length) return "Falta a ESCADA DE SAIR!";
+  const v = new Set(q.map(String)); while (q.length) { const [x, y] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = [x + a, y + b]; if (!v.has(String(n)) && (".=,*@!q".includes(g[n[1]]?.[n[0]] ?? "#") || (g[n[1]]?.[n[0]] === "W" && enche.has(String(n))) || plano.lama.has(String(n)))) { v.add(String(n)); q.push(n); } } }
+  let fora = 0; g.forEach((l, y) => l.forEach((c, x) => { if ("*@!".includes(c) && !v.has(`${x},${y}`)) fora++; }));
+  if (secas) return `A água não chega em ${secas} bloco(s) de PASSAGEM D'ÁGUA: ali nunca vai dar pra passar.`;
+  return fora ? `Tem ${fora} coisa(s) que não dá pra alcançar a pé (só nadando). Pode ser de propósito!` : "";
+}
+$("salvar").onclick = async () => {
+  guarda(); const c = document.createElement("canvas"); c.width = tela.width; c.height = tela.height; pintarEsgoto(c.getContext("2d"), linhas(), true);
+  try { const r = await fetch("/__capture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "esgoto_" + cid, dataUrl: c.toDataURL(), log: JSON.stringify({ cidade: cid, planta: linhas(), ideias: $("ideias").value }) }) }); if (!r.ok) throw 0; $("aviso").textContent = "✅ Salvo! Avisa o Claude. " + confere(); }
+  catch { $("aviso").textContent = "❌ Não salvou. O jogo está ligado (run.sh)?"; }
+};
+pinta(); document.title = "Esgoto de " + cid;
+if (new URLSearchParams(location.search).has("teste")) $("agua").click();
+</script></body></html>

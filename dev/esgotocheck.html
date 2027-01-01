@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><!-- confere o ESGOTO dentro do jogo; resultado em dev/captures/esgotocheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=testeesgoto&esgoto=pewter&gen4=0";
+let w, c; for (let i = 0; i < 60; i++) { await esp(500); w = f.contentWindow; w.onerror ||= (m) => { L.push("ERRO js " + m); }; c = w.game?.scenes?.top; if (c?.enchente) break; }
+const foto = async (n) => { await esp(400); const cv = f.contentDocument.querySelector("canvas"); await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: n, dataUrl: cv.toDataURL(), log: "" }) }); };
+try {
+  const st = c.st, p = st.player, e = () => c.enchente, por = (x, y) => { p.x = x; p.y = y; c.sub = null; c.snapCamera(); };
+  const pula = (t) => { e().t = t; c.update(0.001); };
+  ok("começa no esgoto", p.map === "esgoto_pewter", `${p.x},${p.y}`);
+  ok("cano fecha/terra e passagem secas bloqueiam", c.blocked(12, 18) && c.blocked(20, 17));
+  await foto("esgotocheck_1");
+  st.comandos.semselvagem; ok("trava ligada", st.comandos.semselvagem === true);
+  for (let i = 0; i < 400; i++) c.update(0.05);
+  ok("20 s sem nenhum selvagem", c.selvagens.length === 0, "t=" + e().t.toFixed(1) + " semAr=" + e().semAr.toFixed(1));
+  const t0 = performance.now(); pula(27); ok("repintar", true, (performance.now() - t0).toFixed(0) + " ms"); c.selvagens = [];
+  await foto("esgotocheck_2");
+  pula(150); ok("cheio: passagem e terra abrem", !c.blocked(20, 17) && !c.blocked(12, 18));
+  ok("itens", c.npcAt(22, 18) && c.npcAt(27, 19));
+  let n4 = [...e().niveis].filter(([k, n]) => n === 4 && !c.blocked(...k.split(",").map(Number)))[60][0].split(",").map(Number);
+  por(...n4); e().semAr = 0; for (let i = 0; i < 160; i++) c.update(0.05);
+  ok("8 s no fundo: ainda de pé", p.x === n4[0] && e().semAr > 7 && !c.dlg.active, "ar gasto " + e().semAr.toFixed(1));
+  await foto("esgotocheck_3");
+  por(15, 17); c.update(0.02); ok("na escada (seca) respira", e().semAr === 0);
+  por(...n4); for (let i = 0; i < 320 && !c.dlg.active; i++) c.update(0.05);
+  ok("desmaia e volta pra escada, vazio", c.dlg.active && p.x === 16 && p.y === 17 && e().t < 1, `${p.x},${p.y}`);
+  await foto("esgotocheck_4");
+  c.dlg.active && w.game; st.comandos.semselvagem = false; const D = {}; const { rollEncounter } = await w.eval('import("/src/systems/encounters.js")').catch(() => ({}));
+  if (rollEncounter) { for (let i = 0; i < 1500; i++) { const r = rollEncounter("esgoto_pewter"); const s = r?.mon?.species || "nada"; D[s] = (D[s] || 0) + 1; } } L.push("sorteio " + JSON.stringify(D));
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "esgotocheck", dataUrl: "", log: L.join("\n") }) });
+</script>

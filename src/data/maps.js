@@ -131,6 +131,8 @@ export const MAPS = {
         id: "menina", x: 3, y: 10, dir: "down", sprite: "garota", wander: true,
         lines: ["TECNOLOGIA É INCRÍVEL!", "O PROF. CARVALHO GUARDA UM POKÉMON INTEIRO DENTRO DE UMA BOLA."],
       },
+      // quem jogava quando era criança (src/data/cartucho.js, SAUDOSO)
+      { id: "saudoso", x: 12, y: 9, dir: "down", sprite: "gentleman", saudoso: true, lines: ["EU ANDAVA POR AQUI QUANDO TINHA A SUA IDADE."] },
       {
         id: "velho", x: 13, y: 17, dir: "up", sprite: "gentleman",
         lines: ["NÃO SAIA DA VILA SEM UM POKÉMON!", "A GRAMA ALTA DA ROTA 1 É PERIGOSA PRA QUEM ANDA SOZINHO."],

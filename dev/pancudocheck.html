@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><!-- confere O CARA MAIS PESADO DO MUNDO; dev/captures/pancudocheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=tp" + Math.random().toString(36).slice(2, 10) + "&map=centro_da_terra&starter=pikachu:30"; let c, w;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(30); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.map, 20000); w = f.contentWindow; w.addEventListener("error", (m) => L.push("ERRO js " + m.message)); const p = () => c.st.player;
+const foto = (n) => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "panc_" + n, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+const z = async () => { for (const t of ["keydown", "keyup"]) { w.dispatchEvent(new w.KeyboardEvent(t, { code: "KeyZ", key: "z", bubbles: true })); await esp(70); } }, cala = async (n = 40) => { for (let i = 0; i < n && c.dlg.active; i++) await z(); };
+try {
+  (c.st.comandos ||= {}).semselvagem = true; c.st.flags.crateraCerulean = true;
+  Object.assign(p(), { x: 11, y: 11, dir: "right" }); c.sub = null; c.snapCamera(); await esp(600); for (let i = 0; i < 8 && !c.dlg.active; i++) { await z(); await esp(120); } ok("ele fala", c.dlg.active); await esp(1300); await foto(0);
+  await cala(); ok("o chão quebra", await ate(() => c.furo?.t > 2.1, 5000)); await foto(1);
+  ok("você cai junto", await ate(() => c.furo?.queda > 3, 9000)); await foto(2);
+  ok("sai em SÃO LUCARIO", await ate(() => p().map === "sao_lucario" && !c.fadeDir, 9000), `${p().x},${p().y}`); await esp(1500); await foto(3); await cala();
+  const { caminho } = await w.eval(`import(performance.getEntriesByType("resource").find((r) => /systems\\/pancudo\\.js/.test(r.name)).name)`), C = caminho();
+  const conta = {}; C.forEach((a) => conta[a.mapa] = (conta[a.mapa] || 0) + 1); ok("caminho", C.at(-1).mapa === "floripa", JSON.stringify(conta) + " = " + Math.round(C.length * 3.6) + "s");
+  const t0 = c.st.panca.t, r0 = performance.now(); await esp(4000); const v = (c.st.panca.t - t0) / 3.6 / ((performance.now() - r0) / 1000) * 3.6; ok("velocidade real 1 km/h", Math.abs(v - 1) < 0.1, v.toFixed(2)); await foto(4);
+  const vai = async (i, dx, dy, dir) => { c.st.panca.t = i * 3.6 + 0.5; const a = C[i]; Object.assign(p(), { map: a.mapa, x: a.x + dx, y: a.y + dy, dir }); c.sub = null; c.move = null; c.afterTravel(); c.snapCamera(); await esp(900); };
+  const i1 = C.findIndex((a) => a.mapa === "rota_br101") + 12; await vai(i1, 1, 0, "left"); await foto(5); ok("está na BR-101", c.npcsHere().some((n) => n.pancudo)); 
+  await vai(C.length - 1, 0, 1, "up"); c.st.panca.t = 1e6; await esp(200); await cala(); await z(); ok("chegou e fala", c.dlg.active); await esp(1200); await foto(6); await cala(); await esp(300); await cala(); ok("ganhou sobras", c.st.items.sobras === 1);
+  ok("e o chão abre embaixo dele", await ate(() => c.st.panca.fimT > 0, 3000)); await ate(() => c.st.panca.fimT > 4.2, 9000); await cala(); ok("só uma", c.st.items.sobras === 1);
+  Object.assign(p(), { map: "centro_da_terra", x: 11, y: 12 }); c.sub = null; c.afterTravel(); await esp(800); await foto(7); ok("sumiu do centro", !c.npcsHere().some((n) => n.panca));
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "pancudocheck", dataUrl: "", log: L.join("\n") }) });
+</script>

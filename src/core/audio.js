@@ -4,6 +4,7 @@ import { tocarGB, tocarMusicaGB } from "./gb.js";
 import { GB_BASES, GBC_BASES } from "../data/gritos-gb.js";
 import { GB_MUSICAS, GB_ONDAS } from "../data/musicas-gb.js";
 import { VOLUMES_MUSICA } from "../data/volumes-musica.js";
+import { gravacaoDe, versaoTocada, volumeDoChip } from "./estilomusica.js";
 // Chiptune com WebAudio: bleeps, e musica de varios canais (melodia, contracanto,
 // baixo e percussao) agendada no relogio do proprio audio — sem setTimeout no meio,
 // que e o que fazia a musica antiga tropecar quando a aba engasgava.
@@ -20,6 +21,30 @@ let musicaTimer = null;
 let tocando = [];        // osciladores agendados, pra conseguir cortar na hora
 let elMusica = null;     // <audio> com arquivo do jogador, quando existir
 let faixaAtual = null;
+let songAtual = null;    // a música pedida (DB.MUSIC), mesmo quando quem toca é a gravação dela
+let carregando = null;   // a gravação que está chegando
+// as gravações abertas: um minuto de música são uns 20 MB de memória, então
+// ficam só as últimas (a do lugar e a da batalha voltam na hora)
+const gravacoes = new Map();
+const GUARDA_GRAVACOES = 3;
+let semPokemusic = false;   // no site publicado as gravações de Kanto não existem
+async function abrirGravacao(g) {
+  const pronta = gravacoes.get(g.arquivo);
+  if (pronta) { gravacoes.delete(g.arquivo); gravacoes.set(g.arquivo, pronta); return pronta; }
+  const r = await fetch(arquivo(g.arquivo));
+  if (!r.ok) { if (g.casa && r.status === 404) semPokemusic = true; throw new Error(`sem ${g.arquivo}`); }
+  const buf = await ac().decodeAudioData(await r.arrayBuffer());
+  // a EMENDA: os últimos 30 ms antes da volta derretem no que vem antes do
+  // começo dela, senão dá um estalinho
+  const sr = buf.sampleRate, i = Math.round(g.i * sr), f = Math.min(buf.length, Math.round(g.f * sr)), n = Math.min(i, Math.round(sr * 0.03));
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c);
+    for (let k = 0; k < n; k++) { const p = (k + 1) / n; x[f - n + k] = x[f - n + k] * (1 - p) + x[i - n + k] * p; }
+  }
+  gravacoes.set(g.arquivo, buf);
+  while (gravacoes.size > GUARDA_GRAVACOES) gravacoes.delete(gravacoes.keys().next().value);
+  return buf;
+}
 const arquivos = new Map();   // nome -> url do arquivo (ou null: nao tem)
 const EXTS = ["ogg", "mp3", "wav", "m4a"];
 
@@ -76,11 +101,16 @@ let eco = null;
 // ganho dele é o AJUSTE da música que está tocando (src/data/volumes-musica.js),
 // medido pra todas soarem na mesma altura (dev/volumes.html)
 let fioMusica = null;
+// o volume GERAL das músicas, em todos os estilos (o CAIO, dez/2026: "tá muito
+// baixo"). Fica depois do ajuste de cada uma: continuam todas na mesma altura
+const VOLUME_DAS_MUSICAS = 5;
 function saidaMusica() {
   if (fioMusica) return fioMusica;
   fioMusica = ac().createGain();
   fioMusica.gain.value = 1;
-  fioMusica.connect(master);
+  const geral = ac().createGain();
+  geral.gain.value = VOLUME_DAS_MUSICAS;
+  fioMusica.connect(geral).connect(master);
   return fioMusica;
 }
 
@@ -456,7 +486,7 @@ export const Audio2 = {
     saidaMusica().connect(corta).connect(reforco).connect(a);
     return a;
   },
-  get musicaAtual() { return musica?.song || null; },
+  get musicaAtual() { return songAtual || musica?.song || null; },
   toggleMute() {
     muted = !muted;
     if (master) master.gain.value = muted ? 0 : 0.16;
@@ -1040,6 +1070,59 @@ export const Audio2 = {
     const ajuste = medindo ? 1 : (VOLUMES_MUSICA[nome] ?? 1);
     saidaMusica().gain.setTargetAtTime(ajuste, ac().currentTime, 0.05);
     if (elMusica) elMusica.volume = muted ? 0 : Math.min(1, 0.5 * ajuste);
+    // a GRAVAÇÃO do estilo escolhido (src/core/estilomusica.js); um arquivo seu ganha dela
+    const g = medindo || arquivos.get(nome) ? null : gravacaoDe(nome);
+    if (g && !(g.casa && semPokemusic)) return this.playGravacao(nome, song, g);
+    const pedida = song;
+    if (!arquivos.get(nome)) song = versaoTocada(nome, song);
+    this.playSintese(nome, song);
+    songAtual = pedida;
+  },
+
+  /** a gravação, dando a volta no ponto certo; se não abrir, toca a do jogo */
+  playGravacao(nome, song, g) {
+    if (faixaAtual === nome && (carregando === g.arquivo || tocando.some((o) => o.gravacao === g.arquivo))) return;
+    this.stopLoop();
+    faixaAtual = nome;
+    songAtual = song;
+    carregando = g.arquivo;
+    if (arquivos.get(nome) === undefined) {       // primeira vez: tem um arquivo seu?
+      arquivos.set(nome, null);
+      procurarArquivo(nome).then((url) => { arquivos.set(nome, url); if (url && faixaAtual === nome) { this.stopLoop(); this.playMusic(nome, song); } });
+    }
+    abrirGravacao(g).then((buf) => {
+      if (carregando !== g.arquivo || faixaAtual !== nome) return;    // já mudou de música
+      carregando = null;
+      const c = ac(), src = c.createBufferSource(), v = c.createGain();
+      src.buffer = buf;
+      src.loop = true; src.loopStart = g.i; src.loopEnd = Math.min(g.f, buf.duration);
+      src.gravacao = g.arquivo;
+      v.gain.value = g.ganho;
+      saidaMusica().gain.cancelScheduledValues(c.currentTime);
+      saidaMusica().gain.setValueAtTime(1, c.currentTime);            // o volume dela já vem medido
+      src.connect(v).connect(saidaMusica());
+      src.start(c.currentTime + 0.02, g.s);
+      tocando.push(src);
+    }).catch(() => {
+      if (carregando !== g.arquivo || faixaAtual !== nome) return;
+      carregando = null;
+      this.playSintese(nome, versaoTocada(nome, song));
+      songAtual = song;
+    });
+  },
+
+  /** trocou o estilo nas OPÇÕES: a mesma música recomeça no estilo novo */
+  trocarEstilo() {
+    const nome = faixaAtual, song = songAtual;
+    if (!nome || !song) return;
+    this.stopLoop();
+    this.playMusic(nome, song);
+  },
+
+  /** a música que o próprio jogo toca (as notas de src/data), ou o arquivo seu */
+  playSintese(nome, song) {
+    const ajuste = medindo ? 1 : (VOLUMES_MUSICA[nome] ?? 1) * volumeDoChip(nome, song);
+    saidaMusica().gain.setTargetAtTime(ajuste, ac().currentTime, 0.05);
     // a música do Red/Blue (`gb`), se não tiver arquivo seu com o mesmo nome
     if (song?.gb && !arquivos.get(nome)) return this.playGB(nome, song.gb);
     const achado = arquivos.get(nome);
@@ -1055,7 +1138,7 @@ export const Audio2 = {
     }
     this.stopLoop();
     faixaAtual = nome;
-    if (!achado) return this.playSong(song);
+    if (!achado) { this.playSong(song); faixaAtual = nome; return; }   // (o playSong esquece o nome)
     elMusica = elMusica || new Audio();
     elMusica.src = achado;
     elMusica.loop = true;
@@ -1405,11 +1488,13 @@ export const Audio2 = {
   /** Essa música já está tocando? (A entrada da batalha começa a música no
    *  mapa; a cena da batalha pergunta isto pra não começar de novo.) */
   estaTocando(nome) {
-    return !!nome && faixaAtual === nome && !!(tocando.length || musica || (elMusica && !elMusica.paused));
+    return !!nome && faixaAtual === nome && !!(carregando || tocando.length || musica || (elMusica && !elMusica.paused));
   },
 
   stopLoop() {
     faixaAtual = null;
+    songAtual = null;
+    carregando = null;
     if (elMusica) { elMusica.pause(); elMusica.currentTime = 0; }
     if (loopTimer) clearTimeout(loopTimer);
     loopTimer = null;

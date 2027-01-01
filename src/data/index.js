@@ -106,6 +106,7 @@ const bebbidah = await import("./bebbidah.js" + V);
 // AS MÚSICAS DOS LUGARES DE BRAGLITCH (src/data/musicas-braglitch.js)
 const musicasBrag = await import("./musicas-braglitch.js" + V);
 const cavernaSerra = await import("./caverna-serra.js" + V);
+const esgotos = await import("./esgotos.js" + V);   // os ESGOTOS DAS CIDADES
 const fonteCeladon = await import("./fonte-celadon.js" + V);   // a PASSAGEM SECRETA DA FONTE DE CELADON
 const ciber = await import("./ciberespaco.js" + V);   // o CIBERESPAÇO do PORYGON (cassino de Celadon)
 const sub = await import("./subterraneo.js" + V);   // O SUBTERRÂNEO DE KANTO
@@ -566,6 +567,7 @@ brag.ligarSalaDaLiga?.(MAPAS_BRAGLITCH);
 const MAPAS_CAVERNA_SERRA = kanto ? cavernaSerra.montarCavernaSerra(kanto, MAPAS_BRAGLITCH) : {};
 /** A SALA SECRETA DA FONTE DE CELADON (src/data/fonte-celadon.js) e a escada da fonte */
 const MAPAS_FONTE = kanto ? fonteCeladon.montarFonte(kanto) : {};
+const MAPAS_ESGOTO = esgotos.montarEsgotos(kanto);
 /** O CIBERESPAÇO (src/data/ciberespaco.js): o mapa de dentro do computador, com os portais */
 const MAPAS_CIBER = kanto ? ciber.montarCiber(kanto) : {};
 /** O SUBTERRÂNEO DE KANTO (src/data/subterraneo.js): o mapa de túneis embaixo de tudo */
@@ -668,7 +670,7 @@ export function buildDB() {
   projetoFusao.porProjetoFusao(db);   // os capangas fundidos e o GIOVANNI-MEWTWO no ESCONDERIJO ROCKET
   parque.porParque(db);               // ...que vira PARQUE quando a ROCKET acaba
   // OS FORASTEIROS (src/data/forasteiros.js): bicho de outra região em Kanto, um pouco mais raro
-  porForasteiros(db, Object.keys(kanto || {}).filter((id) => !String(id).startsWith("espaco")));
+  porForasteiros(db, Object.keys(kanto || {}).filter((id) => !/^(espaco|esgoto_|centro_da_terra)/.test(id)));
   porForasteirosNasRegioes(db);       // e em BRAGLITCH, KALOS, ÁREA ZERO e no ESPAÇO
   // o GOTHITEPASS (GOTHITELLE + NOSEPASS) mora no alto da TORRE POKÉMON: o
   // CAIO achou na calculadora e o grito dele é "música de filme de terror antigo"
@@ -766,6 +768,7 @@ function montarDB() {
     ZYGARDE_CACADA: extra.ZYGARDE_CACADA,
     TEMPESTADE: extra.TEMPESTADE,
     ESTATICOS: [...extra.ESTATICOS, ...bones.BONES_ESTATICOS, decamark.DECAMARK_ESTATICO, fonteCeladon.ESTATICO_FONTE, ciber.ESTATICO_CIBER, ligaKanto.ESTATICO_VITORIA],
+    CRATERA: esgotos.CRATERA, PANCUDO: esgotos.PANCUDO, VEIO_NO_TELHADO: esgotos.VEIO_NO_TELHADO, BUEIROS: esgotos.BUEIROS, BUEIRO_TEXTO: esgotos.BUEIRO_TEXTO,   // as tampas dos ESGOTOS
     FONTE_CELADON: fonteCeladon.FONTE, FONTE_TEXTO: fonteCeladon.FONTE_TEXTO,
     CIBER: ciber.CIBER, CIBER_TEXTO: ciber.CIBER_TEXTO,
     DECAMARK: { registro: decamark.REGISTRO, naFenda: decamark.REGISTRO_NA_FENDA },
@@ -904,8 +907,8 @@ function montarDB() {
     POKEMAQUINAS_CONFIG: pokemaquinas.POKEMAQUINAS_CONFIG,
     POKEMAQUINAS_TEXTO: pokemaquinas.POKEMAQUINAS_TEXTO,
     MAPS: musicasBrag.aplicarMusicasBrag(mergeMaps({ ...kanto, ...ilhaFallback, glitchdim: dimensionMap(story.STORY),
-                     tempestade: stormMap(story.STORY), ...MAPAS_ERAS, ...MAPAS_PORTAL, ...MAPAS_BRAGLITCH, ...MAPAS_CAVERNA_SERRA, ...MAPAS_FONTE, ...MAPAS_CIBER, ...MAPAS_SUB, ...MAPAS_VOID, ...MAPAS_KALOS, ...MAPAS_ALOLA, ...MAPAS_JOHTO, ...MAPAS_AREA_ZERO, ...MAPAS_ARVORE, ...MAPAS_ESPACO, ...MAPAS_LIGA_VOID },
-                    { ...maps.MAPS, ...BRAG_CONTEUDO, ...vazio.CONTEUDO_VOID, ...cavernaSerra.CONTEUDO_CAVERNA_SERRA, ...fonteCeladon.CONTEUDO_FONTE, ...ciber.CONTEUDO_CIBER, ...conteudoSub(), ...KALOS_CONTEUDO, ...ALOLA_CONTEUDO, ...JOHTO_CONTEUDO, ...AZ_CONTEUDO, ...arvoreOca.CONTEUDO_ARVORE, ...ESP_CONTEUDO, ...ligaVoid.CONTEUDO_LIGA_VOID }),
+                     tempestade: stormMap(story.STORY), ...MAPAS_ERAS, ...MAPAS_PORTAL, ...MAPAS_BRAGLITCH, ...MAPAS_CAVERNA_SERRA, ...MAPAS_FONTE, ...MAPAS_ESGOTO, ...MAPAS_CIBER, ...MAPAS_SUB, ...MAPAS_VOID, ...MAPAS_KALOS, ...MAPAS_ALOLA, ...MAPAS_JOHTO, ...MAPAS_AREA_ZERO, ...MAPAS_ARVORE, ...MAPAS_ESPACO, ...MAPAS_LIGA_VOID },
+                    { ...maps.MAPS, ...BRAG_CONTEUDO, ...vazio.CONTEUDO_VOID, ...cavernaSerra.CONTEUDO_CAVERNA_SERRA, ...fonteCeladon.CONTEUDO_FONTE, ...esgotos.CONTEUDO_ESGOTOS, ...ciber.CONTEUDO_CIBER, ...conteudoSub(), ...KALOS_CONTEUDO, ...ALOLA_CONTEUDO, ...JOHTO_CONTEUDO, ...AZ_CONTEUDO, ...arvoreOca.CONTEUDO_ARVORE, ...ESP_CONTEUDO, ...ligaVoid.CONTEUDO_LIGA_VOID }),
                     Object.keys(MAPAS_BRAGLITCH).filter((id) => MAPAS_BRAGLITCH[id]?.regiao === "braglitch")),
     STORY: story.STORY,
     FUNDO_TEXTO: fundoDoMar.FUNDO_TEXTO,
@@ -913,7 +916,7 @@ function montarDB() {
     POS_POS: posPos.POS_POS,   // o FUNDO DO MAR (src/data/fundo-do-mar.js)
     TRUNFO_TEXTO: story.TRUNFO_TEXTO,
     KANTO: { ...(kanto || {}), ...ilhaFallback, glitchdim: dimensionMap(story.STORY),
-             tempestade: stormMap(story.STORY), ...MAPAS_ERAS, ...MAPAS_PORTAL, ...MAPAS_BRAGLITCH, ...MAPAS_CAVERNA_SERRA, ...MAPAS_FONTE, ...MAPAS_CIBER, ...MAPAS_SUB, ...MAPAS_VOID, ...MAPAS_KALOS, ...MAPAS_ALOLA, ...MAPAS_JOHTO, ...MAPAS_AREA_ZERO, ...MAPAS_ARVORE, ...MAPAS_ESPACO, ...MAPAS_LIGA_VOID },
+             tempestade: stormMap(story.STORY), ...MAPAS_ERAS, ...MAPAS_PORTAL, ...MAPAS_BRAGLITCH, ...MAPAS_CAVERNA_SERRA, ...MAPAS_FONTE, ...MAPAS_ESGOTO, ...MAPAS_CIBER, ...MAPAS_SUB, ...MAPAS_VOID, ...MAPAS_KALOS, ...MAPAS_ALOLA, ...MAPAS_JOHTO, ...MAPAS_AREA_ZERO, ...MAPAS_ARVORE, ...MAPAS_ESPACO, ...MAPAS_LIGA_VOID },
     // KALOS: o avião (src/data/kalos.js); o piloto entra no `buildDB`
     AVIAO: kalos.AVIAO,
     AREA_ZERO: areaZero.AREA_ZERO,

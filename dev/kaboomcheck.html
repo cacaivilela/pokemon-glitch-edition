@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><!-- confere o KABOOM; dev/captures/kaboomcheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=tk" + Math.random().toString(36).slice(2, 10) + "&pancudo=2"; let c, w;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(20); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.map, 20000); w = f.contentWindow; w.addEventListener("error", (m) => L.push("ERRO js " + m.message)); const p = () => c.st.player;
+let k = 0; const foto = () => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "kab_" + k++, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+const z = async () => { for (const t of ["keydown", "keyup"]) { w.dispatchEvent(new w.KeyboardEvent(t, { code: "KeyZ", key: "z", bubbles: true })); await esp(60); } }, cala = async () => { for (let i = 0; i < 50 && c.dlg.active; i++) await z(); };
+try {
+  ok("começa sozinho", await ate(() => c.kaboom, 8000));
+  for (const t of [5.5, 11.3, 13.3, 14.9, 15.45, 16.6, 17.8, 18.3, 19]) { await ate(() => !c.kaboom || c.kaboom.t > t, 14000); await foto(); if (t === 5.5) ok("se afastou 9", Math.abs(p().x - c.kaboom.x) >= 9, `${p().x},${p().y}`); if (t === 11.3) ok("30 machamps", c.npcsHere().filter((n) => n.especie === "machamp").length === 30); }
+  ok("acaba e fala", await ate(() => c.dlg.active, 5000)); await cala(); await esp(200); ok("véio sumiu", c.st.npcState["floripa.povo0"]?.hidden === true); ok("ele está lá", c.npcsHere().some((n) => n.voou)); ok("você está solto", !c.kaboom && !c.blocked(p().x, p().y + 1) || !c.blocked(p().x, p().y - 1));
+  Object.assign(p(), { map: "pallet", x: 14, y: 14, dir: "up" }); c.sub = null; c.afterTravel(); c.snapCamera(); await esp(1200); await ate(() => performance.now() % 4000 < 900, 5000); for (let i = 0; i < 8 && !c.dlg.active; i++) { await z(); await esp(100); } ok("véio no telhado fala", c.dlg.active); await esp(1500); await foto(); await cala();
+  ok("porta do lab livre", !!c.warpAt(16, 13) && !c.npcAt(16, 13));
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "kaboomcheck", dataUrl: "", log: L.join("\n") }) });
+</script>

@@ -32,6 +32,7 @@
 <header>
   <h1>MÚSICAS <span>— Pokémon Glitch Edition</span></h1>
   <p>Clique numa música pra ouvir, com o mesmo som do jogo. Clique de novo pra parar.</p>
+  <p id="estilos" style="margin-top:10px"></p>
 </header>
 <main id="lista"></main>
 <button id="parar">■ parar</button>
@@ -39,6 +40,19 @@
 <script type="module">
 import { DB } from "./src/data/index.js";
 import { Audio2 } from "./src/core/audio.js";
+import { ESTILOS_MUSICA, NOME_ESTILO_MUSICA, estiloMusica, usarEstiloMusica } from "./src/core/estilomusica.js";
+
+// OS TRÊS ESTILOS (Kanto e Braglitch mudam; aqui não mexe na opção do jogo)
+const mostraEstilos = () => {
+  document.getElementById("estilos").replaceChildren(...ESTILOS_MUSICA.map((e) => {
+    const b = document.createElement("button"), on = e === estiloMusica();
+    b.textContent = NOME_ESTILO_MUSICA[e];
+    b.style.cssText = `font:inherit;color:#fff;cursor:pointer;border-radius:8px;padding:8px 14px;margin-right:8px;border:1px solid ${on ? "#b455ff" : "#232a34"};background:${on ? "#3a1d5c" : "#151a21"}`;
+    b.onclick = () => { usarEstiloMusica(e); mostraEstilos(); Audio2.trocarEstilo(); };
+    return b;
+  }));
+};
+mostraEstilos();
 
 // os nomes bonitos (o resto aparece com o nome de dentro do jogo)
 const NOMES = {

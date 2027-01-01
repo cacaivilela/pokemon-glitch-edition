@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>cartuchocheck</title>
+<style>body{background:#333;color:#fff;font:14px monospace}canvas{width:480px;image-rendering:pixelated;margin:4px}</style><pre id="r">rodando</pre>
+<script type="module">
+// Joga G7IT3H-C1TY do começo ao fim e mostra cada tela.
+import { CartuchoScene } from "../src/scenes/cartucho.js";
+const r = document.getElementById("r"), log = [];
+const ok = (n, v) => log.push((v ? "OK   " : "ERRO ") + n);
+try {
+  let fim = null, pops = 0;
+  const s = new CartuchoScene(); s.game = { scenes: { pop() { pops++; } } };
+  s.enter({ onDone: (z) => (fim = z) });
+  const foto = () => { const c = document.createElement("canvas"); c.width = 240; c.height = 160; s.render(c.getContext("2d")); document.body.append(c); };
+  foto(); s.fase = "jogo";
+  s.p = { x: 3, y: 5, dir: "down" }; s.mexe(); s.letras = 99; ok("placa fala", s.falas.length === 1); foto(); s.falas = [];
+  for (let i = 0; i < 60 && s.volta < 3; i++) s.anda("right");
+  ok("três voltas", s.volta === 3); foto();
+  for (let i = 0; i < 20 && !s.sala; i++) s.anda("right");
+  ok("a porta leva pro quarto", s.sala); foto();
+  while (s.anda("up") && s.p.y > 4); ok("chega na TV", s.peca(s.p.x, s.p.y - 1) === "V");
+  s.p.dir = "up"; s.mexe(); ok("TV fala", s.falas.length === 2); s.falas = []; s.depois();
+  s.update(1.5); foto(); s.update(2); foto(); s.update(1.5);
+  ok("acaba zerado e fecha uma vez", fim === true && pops === 1);
+} catch (e) { log.push("ERRO " + e.stack); }
+r.textContent = log.join("\n");
+</script>

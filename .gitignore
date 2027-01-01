@@ -9,3 +9,7 @@ online/
 # o repositório do endereço curto do FUSIONGLITCH (github.com/cacaivilela/fusionglitch),
 # guardado aqui junto com o jogo; ele publica sozinho, não entra neste repositório
 fusionglitch-endereco/
+
+# as gravações dos jogos (© Nintendo/Game Freak), feitas por tools/faixas/kanto.mjs:
+# só tocam em casa; no site publicado o jogo toca as músicas dele mesmo
+assets/music/pokemusic/

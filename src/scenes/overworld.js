@@ -27,6 +27,8 @@ import { desenharCorpoMenu, desenharIcone, desenharRotomfone, LARGURA_FONE, ALTU
 import { CONTATOS, ROTOMFONE_TEXTO, LIGACAO_MISSINGNO } from "../data/rotomfone.js";
 import { ZEROGLE } from "../data/zerogle.js";
 import { SELVAGENS_3D } from "../data/selvagem3d.js";
+import { atualizarEsgoto, tagDoEsgoto, freioDoEsgoto, desenharEsgoto, falaDaAgua, bueiroAberto, mexerNoBueiro, desenharBueiro, fumacaDoBueiro } from "../systems/esgoto.js";
+import { falarNoCentro, pancudoNpcs, desenharPancudo, desenharRachas } from "../systems/pancudo.js";
 import { tagDaIlha, npcsDaIlha, atualizarIlha, desenharIlhaChao, atoresDaIlha, usarRaiz, desenharTorterraMontado } from "../systems/ilhatorterra.js";
 import { ILHA_TORTERRA } from "../data/ilha-torterra.js";
 import { pedirModelo, desenharModelo } from "../core/modelo3d.js";
@@ -53,6 +55,7 @@ import { Save } from "../core/save.js";
 import { penaFaz2Meses } from "../data/momentos.js";
 import { alargar, emagrecer } from "../systems/gente.js";
 import { porFala } from "../systems/falas.js";
+import { estiloMusica, mudarEstiloMusica, NOME_ESTILO_MUSICA } from "../core/estilomusica.js";
 import { Opcoes, FPS_OPCOES } from "../core/opcoes.js";
 import { paredeDoParque, desenharParqueChao, desenharParqueCima, pisarNoParque, atualizarParque, jogarVoltorb } from "../systems/parque.js";
 import { tipoComNome, tiposEmLinha } from "../core/simbolotipo.js";
@@ -127,6 +130,8 @@ import { MineracaoScene } from "./mineracao.js";
 import { TirinhaScene } from "./tirinha.js";
 import { GoParkScene } from "./gopark.js";
 import { SuperPawmotScene } from "./superpawmot.js";
+import { CartuchoScene } from "./cartucho.js";   // o CARTUCHO DO PAI (src/data/cartucho.js)
+import { CARTUCHO, SAUDOSO } from "../data/cartucho.js";
 import { CelebaScene } from "./celeba.js";
 import { KartScene } from "./kart.js";
 import { PaintballScene } from "./paintball.js";
@@ -769,6 +774,8 @@ export class OverworldScene {
     if (t === DB.TAG.BLOCK && this.tileLiberado(`${x},${y}`)) return DB.TAG.FREE;
     // A ILHA QUE É UM TORTERRA (src/systems/ilhatorterra.js): o casco é chão no meio do mar
     { const il = tagDaIlha(this, x, y); if (il != null) return il; }
+    // O ESGOTO (src/systems/esgoto.js): lama e passagem cheia deixam passar
+    { const es = tagDoEsgoto(this, x, y); if (es != null) return es; }
     // O PÓS-PÓS-GAME (src/systems/pospos.js): KANTO SECOU — onde era mar é lama,
     // e na ROTA 20 a ILHA DA RUÍNA subiu (os pilares seguram, o resto é chão)
     if (this.posPosSeco) {
@@ -1676,6 +1683,7 @@ export class OverworldScene {
     extra.push(...this.posPosNpcs());
     extra.push(...npcsDoMes(mapa));             // a FUSÃO DO MÊS no laboratório
     extra.push(...npcsDaIlha(this));
+    extra.push(...pancudoNpcs(this));           // O CARA MAIS PESADO DO MUNDO, correndo a 1 km/h
     extra.push(...this.portalNpcs());
     extra.push(...this.zygardeNpcs());
     const celebi = this.celebiNpc();
@@ -2601,7 +2609,7 @@ export class OverworldScene {
 
   warpAt(x, y) {
     // a escada da FONTE DE CELADON só existe com a fonte seca (src/data/fonte-celadon.js)
-    return (this.geo?.warps || []).find((w) => w.x === x && w.y === y && (!w.fonteSecreta || this.fonteSeca()));
+    return (this.geo?.warps || []).find((w) => w.x === x && w.y === y && (!w.fonteSecreta || this.fonteSeca()) && (!w.bueiro || bueiroAberto(this)));
   }
 
   /** a FONTE DE CELADON já foi esvaziada pelo botão escondido? */
@@ -2686,11 +2694,13 @@ export class OverworldScene {
     // A SALA DA LIGA SE TRANSFORMANDO (src/data/liga-kanto.js): ninguém anda
     // O ROTOMFONE (src/data/rotomfone.js): de vez em quando alguém liga
     this.talvezLigarMissingno();
+    this.atualizarCartucho(dt);
     this.talvezTocarRotomfone(dt);
     // OS SELVAGENS 3D (src/data/selvagem3d.js): o WAILORD nadando solto no mar
     this.atualizarSelvagens3D(dt);
     // A ILHA QUE É UM TORTERRA (src/systems/ilhatorterra.js)
     atualizarIlha(this, dt);
+    if (atualizarEsgoto(this, dt)) { if (this.tremor > 0) this.tremor -= dt; return; }                 // O ESGOTO ENCHENDO (src/systems/esgoto.js)
     // AS METAS (src/systems/metas.js): cumpriu ou quebrou, o mapa conta
     if (!this.aviso || this.aviso.t <= 0) { const r = recadoDasMetas(this.st); if (r) this.avisar(r); }
     // O SURTO EM MASSA (src/systems/surtos.js): de vez em quando começa um perto de
@@ -3828,7 +3838,7 @@ export class OverworldScene {
     const correndo = Input.held("run") || this.st.montaria;
     // no FUNDO DO MAR a água segura: um pouco mais devagar
     const v = FAR_RAPIDO && this.st.noPreto ? TILE * 36
-      : (TILE * 60) / passo(this.quadrosDoPasso(correndo)) * (this.map?.submerso ? 0.8 : 1)
+      : (TILE * 60) / passo(this.quadrosDoPasso(correndo)) * (this.map?.submerso ? 0.8 : 1) * freioDoEsgoto(this)
       * (this.posPosAlagado ? DB.POS_POS?.devagarNaCheia || 0.75 : 1);   // a água rasa de Braglitch segura
     const diag = ax && ay ? Math.SQRT1_2 : 1;
     // quanto anda em cada eixo NESTE quadro (px)
@@ -4082,7 +4092,8 @@ export class OverworldScene {
     // que os bichos dela moram — desde que o encontro por passo acabou, sem eles
     // à vista a fenda ficaria sem nenhum encontro.
     const naFenda = st.player.map === "glitchdim";
-    if ((this.map?.interior && !naFenda) || st.surfando
+    // (o ESGOTO e o CENTRO DA TERRA também: `comSelvagens`, src/data/esgotos.js)
+    if ((this.map?.interior && !naFenda && !this.map.comSelvagens) || st.surfando
         || !st.party.some((m) => m.hp > 0)) {
       if (this.selvagens.length) this.selvagens = [];
       return;
@@ -5124,6 +5135,9 @@ export class OverworldScene {
     const quiz = (this.map.quiz || []).find((q) => q.painel.includes(key));
     if (quiz) return this.abrirQuiz(quiz);
 
+    const cama = CARTUCHO.cama;
+    if (this.st.flags.cartucho === "pista" && p.map === cama.mapa && f.x === cama.x && f.y === cama.y) return this.acharCartucho();
+
     const sign = this.map.signs?.[key];
     if (sign) {
       const ido = this.st.player.map === "birth_island"
@@ -5167,6 +5181,8 @@ export class OverworldScene {
     // o BRILHO na parede do SUBTERRÂNEO: abre a parede de cavar
     const brilho = this.brilhosAqui().find((b) => b.x === f.x && b.y === f.y);
     if (brilho) return this.cavarBrilho(brilho);
+    // a TAMPA DE BUEIRO escondida (src/systems/esgoto.js)
+    if (mexerNoBueiro(this, f)) return;
     // o BOTÃO ESCONDIDO da fonte de CELADON (src/data/fonte-celadon.js)
     const F = DB.FONTE_CELADON;
     if (F && this.st.player.map === F.mapa && f.x === F.botao.x && f.y === F.botao.y) return this.botaoDaFonte();
@@ -5224,6 +5240,8 @@ export class OverworldScene {
     if (npc.maquinaUid) return falarComMaquina(this, npc);
     if (npc.lojaRoupas) return this.lojaDeRoupas(npc);
     if (npc.voltaNuvens) return this.voltarDasNuvens(npc);
+    if (npc.panca) return falarNoCentro(this);
+    if (npc.falasDaAgua) return void this.dlg.say(falaDaAgua(this, npc));   // no ESGOTO (src/systems/esgoto.js)
     if (npc.billWailord) { const ja = this.st.flags.billPediu; this.st.flags.billPediu = true; return void this.dlg.say(ja ? npc.afterLines : npc.lines); }
     if (npc.separadorBill) return this.separadorDoBill();
     if (npc.billHumano) return this.falarBill(npc);
@@ -5239,6 +5257,15 @@ export class OverworldScene {
     if (npc.pcItens) return this.abrirPcItens();
     // o NINTENDO SWITCH do quarto: joga o SUPER PAWMOT (src/scenes/superpawmot.js)
     // ...e agora também o THE LEGENDS OF CELEBI (src/scenes/celeba.js) e o SUPER PAWMOT KART (src/scenes/kart.js)
+    if (npc.saudoso) {   // quem jogava quando era criança
+      return void this.dlg.say(SAUDOSO.antes, () => { Glitch.hit(1.4); Audio2.glitch(); this.dlg.say(SAUDOSO.depois); });
+    }
+    if (npc.switchJogo && !npc.semCartucho && this.st.items?.[CARTUCHO.item] > 0) {
+      return void this.dlg.ask(CARTUCHO.pergunta, CARTUCHO.opcoes, (i) => {
+        if (i === 0) this.jogarCartucho();
+        else if (i === 1) this.talkTo({ ...npc, semCartucho: true });
+      });
+    }
     if (npc.switchJogo) return this.dlg.ask("UM NINTENDO SWITCH! QUAL JOGO?", ["SUPER PAWMOT", "THE LEGENDS OF CELEBI", "SUPER PAWMOT KART", "SAIR"], (i) => {
       if (i === 0) this.game.scenes.push(new SuperPawmotScene(), {});
       if (i === 1) this.game.scenes.push(new CelebaScene(), {});
@@ -8631,6 +8658,15 @@ export class OverworldScene {
       });
     }
 
+    // O CARTUCHO DO PAI: jogou, traz pra ele analisar (src/data/cartucho.js)
+    if (st.flags.cartucho === "jogado") {
+      return void this.dlg.say(CARTUCHO.analise, () => {
+        st.flags.cartucho = "analisado";
+        Audio2.heal();
+        this.game.autosave?.(true);
+      });
+    }
+
     // A GLITCHFORM: com o VISOR-G.L.I.T.C.H do Conor no bolso, o professor
     // explica pra que mais ele serve — e é essa conversa que destranca o
     // GLITCHBOOSTER. Antes dela, o item não sai da mochila nem aparece na loja:
@@ -11571,6 +11607,8 @@ export class OverworldScene {
         }
         // os X da batalha: só na batalha
         if (DB.ITENS_BATALHA?.[item] && owned > 0) { Audio2.cancel(); return void this.dlg.say("ESSE ITEM SÓ FUNCIONA NA BATALHA."); }
+        // o CARTUCHO VERMELHO: só na TV do quarto
+        if (item === CARTUCHO.item && owned > 0) { Audio2.select(); return void this.dlg.say(CARTUCHO.usar); }
         // a BICICLETA: sobe e desce
         if (item === DB.BICICLETA?.item && owned > 0) return void this.usarBicicleta();
         // a CURA que não é de número (reviver, antídoto, cura total, poção
@@ -12004,7 +12042,7 @@ export class OverworldScene {
     }
     if (m.type === "optsFala") return this.menuFala(m);
     if (m.type === "opts") {
-      const n = 16;
+      const n = 17;
       if (Input.consume("up")) m.index = (m.index + n - 1) % n;
       if (Input.consume("down")) m.index = (m.index + 1) % n;
       if (Input.consume("b")) {
@@ -12029,9 +12067,17 @@ export class OverworldScene {
       const mudaFps = (d) => { const L = FPS_OPCOES, i = Math.max(0, L.indexOf(Opcoes.get("fps") || 60)); Opcoes.set("fps", L[(i + d + L.length) % L.length]); };
       if (lado && m.index === 13) { mudaFps(lado); Audio2.blip(); }
       if (lado && m.index === 14) { trocarEstiloDosMapas(); Audio2.blip(); }
+      // MÚSICAS: FIRERED, GAME BOY ou SWITCH (src/core/estilomusica.js); troca na hora
+      const mudaMusicas = (d) => { mudarEstiloMusica(d); Audio2.trocarEstilo(); };
+      if (lado && m.index === 15) { mudaMusicas(lado); Audio2.blip(); }
       if (Input.consume("a")) {
         Audio2.select();
-        if (m.index === 0) Glitch.scanlines = !Glitch.scanlines;
+        // SCANLINES: OFF -> ON -> ANTIGA (a tela de portátil velho, src/main.js)
+        if (m.index === 0) {
+          if (Opcoes.get("telaAntiga")) { Opcoes.set("telaAntiga", false); Glitch.scanlines = false; }
+          else if (Glitch.scanlines) { Glitch.scanlines = false; Opcoes.set("telaAntiga", true); }
+          else Glitch.scanlines = true;
+        }
         else if (m.index === 1) Audio2.toggleMute();
         else if (m.index === 2) this.mudaVelocidade(1);
         else if (m.index === 3) this.mudaIdioma(1);
@@ -12052,6 +12098,7 @@ export class OverworldScene {
         else if (m.index === 12) this.st.flags.modoFusao = !this.st.flags.modoFusao;
         else if (m.index === 13) mudaFps(1);
         else if (m.index === 14) trocarEstiloDosMapas();
+        else if (m.index === 15) mudaMusicas(1);
         else { Save.clear(); this.menu = null; this.dlg.say("SAVE APAGADO. RECARREGUE A PÁGINA."); }
       }
     }
@@ -12133,6 +12180,8 @@ export class OverworldScene {
       if (this.map?.ligaBrag) desenharLigaBrag(this, ctx, cx, cy);
       if (this.map?.ligaVoid) desenharLigaVoid(this, ctx, cx, cy);
       if (this.map?.arvoreOca) desenharArvore(this, ctx, cx, cy);
+      desenharBueiro(this, ctx, cx, cy);
+      if (this.st.panca) desenharRachas(this, ctx, cx, cy);
       desenharParqueChao(this, ctx, art, cx, cy);
 
       // o que abriu durante o jogo (barreira, portas do quiz) some do desenho:
@@ -12414,6 +12463,8 @@ export class OverworldScene {
     if (this.cenaMiniors) this.desenhaMiniors(ctx);
     if (!this._iso) this.desenhaPortaDaBase(ctx, cx, cy);
     if (!this._iso) this.desenhaFonte(ctx, cx, cy);
+    if (!this._iso) fumacaDoBueiro(this, ctx, cx, cy);
+    if (!this._iso) desenharEsgoto(this, ctx, cx, cy, { panel, drawText, W, H });
     if (!this._iso) this.desenhaBrilhos(ctx, cx, cy);
     // os UNOWN de evento soletrando no céu (src/systems/unownfrase.js)
     if (!this.map?.interior) desenharUnownFrase(ctx, this.st.player.map);
@@ -12459,7 +12510,7 @@ export class OverworldScene {
     // do menu e das falas
     for (const f of DB.GANCHOS?.hud || []) f(ctx, this.st, { panel, drawText, bar, PAL, W, H, cena: this });
     if (this.banner > 0) this.drawBanner(ctx);
-    else if ((this.paradoT || 0) > 1 && !emLutaRobo(this)) this.drawObjetivo(ctx);   // (lutando com o ROBÔ, a barra dele fica lá)
+    else if ((this.paradoT || 0) > 1 && !emLutaRobo(this) && !this.map?.comSelvagens) this.drawObjetivo(ctx);   // (lutando com o ROBÔ, a barra dele fica lá)
     if (this.viagemBondinho) this.drawBondinho(ctx);
     if (this.viagemLancha) this.drawLancha(ctx);
     if (this.menu) this.drawMenu(ctx);
@@ -13620,6 +13671,7 @@ export class OverworldScene {
   }
 
   drawNpc(ctx, n, cx, cy) {
+    if (n.pancudo && !this._iso) return desenharPancudo(this, ctx, n, cx, cy, drawText);
     // o visual trocado no site falas.html (src/systems/gente.js): só o desenho muda
     if (n.aparencia) n = Object.create(n, { sprite: { value: n.aparencia }, aparencia: { value: null } });
     // `fx, fy`: posição fracionária de quem está deslizando entre dois tiles
@@ -14265,6 +14317,62 @@ export class OverworldScene {
       this.dlg.fone = { retrato: "prof", t: 0, imagem: L.imagem };
     });
     this.dlg.fone = { retrato: "prof", t: 0 };
+  }
+
+  /** O CARTUCHO DO PAI (src/data/cartucho.js): depois da ligação do MISSINGNO.
+   *  o CARVALHO liga de novo com a pista; e, com o cartucho jogado e ainda não
+   *  analisado, o mundo dá uns trancos de vez em quando. */
+  atualizarCartucho(dt) {
+    const fl = this.st.flags;
+    if (!fl || this.menu || this.dlg.active || this.dlg.choice || this.fx || this.fadeDir) return;
+    if (!fl.cartucho) {
+      if (fl.ligouMissingno !== true || this.geo?.braglitch) return;
+      this.cartuchoT = (this.cartuchoT ?? 4) - dt;
+      if (this.cartuchoT > 0) return;
+      this.cartuchoT = null;
+      const T = ROTOMFONE_TEXTO, nome = "PROF. CARVALHO";
+      for (let i = 0; i < 3; i++) setTimeout(() => Audio2.tone(1400, 0.08, "square", 0.15), i * 160);
+      this.dlg.ask(T.chamando.replace("{NOME}", nome), ["ATENDER"], () => {
+        fl.cartucho = "pista";
+        this.game.autosave?.(true);
+        this.dlg.say([...CARTUCHO.ligacao, T.desligou.replace("{NOME}", nome)]);
+        this.dlg.fone = { retrato: "prof", t: 0 };
+      });
+      this.dlg.fone = { retrato: "prof", t: 0 };
+    } else if (fl.cartucho === "jogado") {
+      this.cartuchoT = (this.cartuchoT ?? 12) - dt;
+      if (this.cartuchoT > 0) return;
+      this.cartuchoT = 15 + Math.random() * 20;
+      Glitch.hit(1.2); Audio2.glitch();
+    }
+  }
+
+  acharCartucho() {
+    this.dlg.say(CARTUCHO.achou, () => {
+      this.st.items[CARTUCHO.item] = 1;
+      this.st.flags.cartucho = "achado";
+      this.game.autosave?.(true);
+      // a musiquinha de ITEM-CHAVE (nossa): sobe, tropeça e resolve
+      [[587, 0], [740, 110], [659, 220], [880, 330], [1109, 520], [1175, 640]]
+        .forEach(([f, ms], i) => setTimeout(() => { Audio2.tone(f, i === 5 ? 0.6 : 0.12, "square", 0.6); Audio2.tone(f / 2, i === 5 ? 0.6 : 0.12, "triangle", 0.6); }, ms));
+      this.dlg.say(CARTUCHO.ganhou);
+    });
+  }
+
+  /** o cartucho não sai do save enquanto está na TV: fechar a página não perde */
+  jogarCartucho() {
+    this.game.scenes.push(new CartuchoScene(), {
+      // marca ANTES de sair: quem grava é o `resume` daqui. Gravar de novo logo
+      // em seguida dava conflito com a própria gravação e perdia a marca.
+      antesDeSair: (zerou) => {
+        if (zerou && this.st.flags.cartucho === "achado") this.st.flags.cartucho = "jogado";
+        this.game._lastSave = -1e9;
+      },
+      onDone: (zerou) => {
+        if (zerou) { Glitch.hit(2); this.cartuchoT = 12; }
+        this.dlg.say(zerou && this.st.flags.cartucho === "jogado" ? CARTUCHO.saiuFim : CARTUCHO.saiuCedo);
+      },
+    });
   }
 
   /** alguém te liga de vez em quando (ROTOMFONE_TEXTO.intervalo, em segundos andando) */
@@ -14952,7 +15060,7 @@ export class OverworldScene {
     if (m.type === "opts") {
       const idioma = DB.IDIOMAS?.find((l) => l.id === Opcoes.get("idioma")) || { nome: "PORTUGUÊS" };
       const linhas = [
-        ["SCANLINES", Glitch.scanlines ? "ON" : "OFF"],
+        ["SCANLINES", Opcoes.get("telaAntiga") ? "TELA ANTIGA" : Glitch.scanlines ? "ON" : "OFF"],
         ["SOM", Audio2.muted ? "OFF" : "ON"],
         ["VELOCIDADE", this.nomeVelocidade()],
         ["IDIOMA", idioma.nome],
@@ -14967,15 +15075,16 @@ export class OverworldScene {
         ["MODO FUSÃO", this.st.flags?.modoFusao ? "ON" : "OFF"],
         ["FPS", String(Opcoes.get("fps") || 60)],
         ["MAPAS", gen4Ligado() ? "GEN 4" : "FIRERED"],
+        ["MÚSICAS", NOME_ESTILO_MUSICA[estiloMusica()]],
         ["LIMPAR SAVE", ""],
       ];
-      // 16 linhas: o painel sobe e as linhas apertam (8 em vez de 11) pra
+      // 17 linhas: o painel sobe e as linhas apertam (8 em vez de 11) pra
       // dica de baixo não cair dentro dele
       const LH = 8;
-      panel(ctx, 30, 2, 180, linhas.length * LH + 18);
-      drawText(ctx, `CORRUPÇÃO: ${Math.round(this.st.corruption)}%`, 40, 6, PAL.glitch);
+      panel(ctx, 30, 0, 180, linhas.length * LH + 14);
+      drawText(ctx, `CORRUPÇÃO: ${Math.round(this.st.corruption)}%`, 40, 4, PAL.glitch);
       linhas.forEach(([rot, val], i) => {
-        const y = 17 + i * LH;
+        const y = 13 + i * LH;
         drawText(ctx, rot, 50, y, PAL.ink);
         drawText(ctx, val, 140, y, PAL.glitch);
         if (i === m.index) cursor(ctx, 40, y);
@@ -14983,18 +15092,19 @@ export class OverworldScene {
       // a linha de baixo é do idioma, menos quando o cursor está no
       // aniversário: ali ela conta quanto falta pro dia
       const aviso = DB.AVISO_IDIOMA?.[Opcoes.get("idioma")];
-      if (m.index === 4) drawText(ctx, this.dicaAniversario().slice(0, 38), 12, 150, PAL.glitch);
-      else if (m.index === 5) drawText(ctx, (DB.DUPLA_TEXTO?.opcaoDica || "").slice(0, 38), 12, 150, PAL.glitch);
-      else if (m.index === 6) drawText(ctx, "O MUNDO VISTO DE QUINA.", 12, 150, PAL.glitch);
-      else if (m.index === 7) drawText(ctx, "CAIXA OU BALÃO, VELOCIDADE, SOM...", 12, 150, PAL.glitch);
+      if (m.index === 4) drawText(ctx, this.dicaAniversario().slice(0, 38), 12, 152, PAL.glitch);
+      else if (m.index === 5) drawText(ctx, (DB.DUPLA_TEXTO?.opcaoDica || "").slice(0, 38), 12, 152, PAL.glitch);
+      else if (m.index === 6) drawText(ctx, "O MUNDO VISTO DE QUINA.", 12, 152, PAL.glitch);
+      else if (m.index === 7) drawText(ctx, "CAIXA OU BALÃO, VELOCIDADE, SOM...", 12, 152, PAL.glitch);
       else if (m.index === 8) {
         const d = dificuldadeDe(this.st);
-        drawText(ctx, `${d.nome}: ${d.dica}`.slice(0, 38), 12, 150, PAL.glitch);
+        drawText(ctx, `${d.nome}: ${d.dica}`.slice(0, 38), 12, 152, PAL.glitch);
       }
-      else if (m.index === 9) drawText(ctx, "SEM TURNO, ATÉ EM DUPLA E HORDA.", 4, 150, PAL.glitch);
-      else if (m.index === 10) drawText(ctx, "← → DE 0 A 5,5: OS PIXELS SE EMENDAM.", 4, 150, PAL.glitch);
-      else if (m.index === 11) drawText(ctx, Opcoes.get("estiloTroca") === "set" ? "SET: NÃO PERGUNTA SE QUER TROCAR." : "PERGUNTA SE QUER TROCAR DE POKÉMON.", 4, 150, PAL.glitch);
-      else if (aviso) drawText(ctx, aviso.slice(0, 38), 12, 150, PAL.ink2);
+      else if (m.index === 9) drawText(ctx, "SEM TURNO, ATÉ EM DUPLA E HORDA.", 4, 152, PAL.glitch);
+      else if (m.index === 10) drawText(ctx, "← → DE 0 A 5,5: OS PIXELS SE EMENDAM.", 4, 152, PAL.glitch);
+      else if (m.index === 11) drawText(ctx, Opcoes.get("estiloTroca") === "set" ? "SET: NÃO PERGUNTA SE QUER TROCAR." : "PERGUNTA SE QUER TROCAR DE POKÉMON.", 4, 152, PAL.glitch);
+      else if (m.index === 15) drawText(ctx, "KANTO E BRAGLITCH: O SOM DE CADA ÉPOCA.", 4, 152, PAL.glitch);
+      else if (aviso) drawText(ctx, aviso.slice(0, 38), 12, 152, PAL.ink2);
     }
   }
 }

@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><!-- confere os BUEIROS: ?parte=0..2 (3 cidades cada); dev/captures/bueirocheck_<parte>.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const parte = +(new URLSearchParams(location.search).get("parte") || 0), f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+const C = ["viridian", "pewter_city", "cerulean_city", "vermilion_city", "lavender_town", "celadon_city", "fuchsia_city", "saffron_city", "cinnabar_island"].slice(parte * 3, parte * 3 + 3);
+f.src = `/index.html?perfil=testebueiro${parte}&map=${C[0]}&starter=pikachu:20`;
+let w, g; for (let i = 0; i < 80; i++) { await esp(250); w = f.contentWindow; g = w.game; if (g?.scenes?.top?.map) break; }
+w.addEventListener("error", (m) => L.push("ERRO js " + m.message));
+const { DB } = await w.eval(`import(performance.getEntriesByType("resource").find((r) => /src\\/data\\/index\\.js/.test(r.name)).name)`);
+const foto = async (n) => { const cv = f.contentDocument.querySelector("canvas"); await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: n, dataUrl: cv.toDataURL(), log: "" }) }); };
+const ate = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(40); } return false; };
+const c = g.scenes.top, st = c.st, p = st.player;
+(st.comandos ||= {}).semselvagem = true;
+const fala = async () => { for (let i = 0; i < 40 && c.dlg.active && !c.dlg.choice; i++) { c.dlg.confirm?.() ?? c.dlg.advance?.(); await esp(60); } };
+try {
+  for (const id of C) {
+    const b = DB.BUEIROS[id];
+    Object.assign(p, { map: id, x: b.x, y: b.y, dir: "down" }); c.sub = null; c.move = null; c.afterTravel(); c.snapCamera(); await esp(700);
+    const viz = [["left", 1, 0], ["right", -1, 0], ["up", 0, 1], ["down", 0, -1]].filter(([, a, d]) => !c.blocked(b.x + a, b.y + d) && !c.warpAt(b.x + a, b.y + d));
+    ok(id + ": dá pra chegar do lado", viz.length > 0, viz.map((v) => v[0]).join()); ok("  fechada não é porta", !c.warpAt(b.x, b.y));
+    const [dir, a, d] = viz[0]; Object.assign(p, { x: b.x + a, y: b.y + d, dir }); c.snapCamera();
+    await ate(() => { const t = performance.now() / 1000 % 5; return t > 0.8 && t < 1.2; }, 6000); await esp(60); await foto("bueiro_" + id);
+    c.interact(); ok("  Z acha a tampa", c.dlg.active);
+    const abre = c.dlg.ask; c.dlg.active = false; c.dlg.queue = []; st.flags["bueiro_" + id] = true; await esp(120);
+    ok("  aberta vira porta", !!c.warpAt(b.x, b.y)); await foto("bueiro_" + id + "_aberto");
+    c.tryStep(dir); ok("  desce", await ate(() => p.map === b.esgoto && !c.fadeDir), p.map);
+    await esp(300); ok("  água ligada", c.enchente?.mapa === b.esgoto);
+    const q = DB.KANTO[b.esgoto].warps[0]; Object.assign(p, { x: q.x + 1, y: q.y, dir: "left" }); c.justWarped = false; c.move = null; c.tryStep("left");
+    ok("  sobe de volta", await ate(() => p.map === id && !c.fadeDir), `${p.map} ${p.x},${p.y}`); await esp(200);
+    ok("  e sai andando", viz.some(([, a, d]) => !c.blocked(b.x + a, b.y + d)));
+  }
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "bueirocheck_" + parte, dataUrl: "", log: L.join("\n") }) });
+</script>

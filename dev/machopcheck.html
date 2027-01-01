@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><!-- confere os MACHOPS que consertam o chão; dev/captures/machopcheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=tm" + Math.random().toString(36).slice(2, 10) + "&map=sao_lucario&x=16&y=13&starter=pikachu:30"; let c, w;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(30); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.map, 20000); w = f.contentWindow; w.addEventListener("error", (m) => L.push("ERRO js " + m.message)); const p = () => c.st.player;
+let k = 0; const foto = () => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "mach_" + k++, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+try {
+  (c.st.comandos ||= {}).semselvagem = true; c.dlg.active = false;
+  const { rachasDoPancudo } = await w.eval(`import(performance.getEntriesByType("resource").find((r) => /systems\\/pancudo\\.js/.test(r.name)).name)`), R = rachasDoPancudo();
+  L.push("rachas: " + R.map((r) => `${r.mapa}@${r.x},${r.y} abre ${r.abre.toFixed(0)}s mato a ${r.trilha.length} dura ${(r.fim - r.abre).toFixed(0)}s`).join(" | "));
+  const machops = () => c.npcsHere().filter((n) => n.machop);
+  for (const r of [R[0], R.find((r) => r.mapa === "rota_br101")]) {
+    c.st.panca = { t: r.abre - 0.3 }; Object.assign(p(), { map: r.mapa, x: r.x - 2, y: r.y + 1, dir: "up" }); c.sub = null; c.afterTravel(); c.snapCamera(); c.dlg.active = false; await esp(900); await foto();
+    ok("saem do mato", await ate(() => machops().length > 0, 6000)); await ate(() => c.st.panca.t > (r.sai + r.chega) / 2 + 0.3, 6000); await foto();
+    ok("martelam", await ate(() => machops().filter((n) => n.martela).length >= 2, 9000), machops().length + " machops"); await esp(1500); await foto();
+    c.st.panca.t = r.pronto + 1; await esp(250); c.st.panca.t = r.fim + 0.1; await esp(200); ok("foram embora", machops().length === 0);
+  }
+} catch (x) { L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "machopcheck", dataUrl: "", log: L.join("\n") }) });
+</script>

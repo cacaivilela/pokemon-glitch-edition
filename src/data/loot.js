@@ -1,3 +1,4 @@
+import { CARTUCHO } from "./cartucho.js";
 // Pokébolas largadas no chão da 011GLITCHDIMENSION110.
 //
 // Cada vez que você entra na fenda, ela espalha algumas bolas fechadas pelo
@@ -33,6 +34,7 @@ export const DIM_LOOT = [
 
 /** texto que aparece ao achar um item estrangeiro pela primeira vez */
 export const ITEM_LORE = {
+  [CARTUCHO.item]: CARTUCHO.lore,
   "visor-g.l.i.t.c.h": "GUIA LOCALIZADOR INTELIGENTE TRANSDIMENSIONAL DE CÓDIGOS HACKEADOS. MOSTRA OS FRAGMENTOS DE PORTAL E O NÍVEL DO OUTRO LADO.",
   "pedra bugada": "UMA PEDRA QUE NÃO RENDERIZA DIREITO: CADA VEZ QUE VOCÊ OLHA, ELA TEM OUTRO DESENHO. SÓ UM MISSINGNO. SABE LER.",
   "up-grade": "UM DISPOSITIVO ESTRANHO CHEIO DE DADOS. NÃO FOI FEITO EM KANTO.",

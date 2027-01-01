@@ -64,16 +64,16 @@ for nome in ("hero", "heroina", "hero_brag", "heroina_brag"):
 COR = {"a": (106,41,41), "b": (0,0,0), "c": (197,57,57), "d": (255,106,74), "e": (238,238,255), "f": (180,180,213), "g": (57,57,123), "h": (222,148,115), "j": (123,65,65)}
 # (pedido do CAIO: o boné dele virado, "não é pra tanto": o formato redondo
 # fica, e só a parte branca e a faixa sobem pro alto; embaixo, a alça e o cabelo)
-COSTAS_CAIO = ["....abbbbbba....", "...acfffdddca...", "..acefdddddda...", ".aaeedddddddca..", "baceddddddddcb..", "bacddddddddccb..", "bcccccccccccab..", ".bcccccccccgbb..", "..jjjaaaggghjb..", "..jjjjjjjjjjjb..", "...bjjjjjjjjb..."]
+COSTAS_CAIO = ["....abbbbbba....", "...acfffdddca...", "..acefdddddda...", ".aaeedddddddca..", "baceddddddddcb..", "bacddddddddccb..", "bcccccccccccab..", ".bcccccccccgbb..", "..bjjaaaggghjb..", "..bjjjjjjjjjjb..", "...bjjjjjjjjb..."]
 
 # A MENINA, no mesmo estilo do menino do CAIO: chapéu grande, dois olhos puxados
 # pra esquerda e o cabelo à direita; de costas, a faixa vermelha sobe pro alto
 COR_M = {"a": (57,57,123), "b": (180,180,213), "c": (238,238,255), "d": (255,106,74), "e": (197,57,57), "f": (0,0,0), "g": (123,65,65),
          "h": (222,148,115), "i": (255,197,148), "k": (65,65,213), "n": (172,123,65)}
 FRENTE_M = ["....aaaaaaaa....", "...abccccccba...", "...acccccccca...", "..abccccccccbf..", ".acbbccddccbbbf.", ".acbebebbebbbbf.",
-            ".acbbeeeeeebbfgf", "..abbbbbbbbbagff", "..gaaaaaaaaaggnf", "..ghfiifiihgggf.", "...giiigiihggf.."]
+            ".acbbeeeeeebbfgf", "..abbbbbbbbbagff", "..faaaaaaaaaggnf", "..fhfiifiihgggf.", "...fiiigiihggf.."]
 COSTAS_M = ["....aaaaaaaa....", "...abeeecccba...", "...aeccccccca...", "..abccccccccbf..", ".acccccccccbbbf.", ".acccccccbbbbbf.",
-            ".acbbbbbbbbbbfgf", "..abbbbbbbbbagff", "..gaaaaaaaakggnf", "..gggnnnnnnnggf.", "...gnnnnnnnnggf."]
+            ".acbbbbbbbbbbfgf", "..abbbbbbbbbagff", "..faaaaaaaakggnf", "..fggnnnnnnnggf.", "...fnnnnnnnnggf."]
 assert all(len(l) == 16 for l in FRENTE_M + COSTAS_M + COSTAS_CAIO)
 
 def cabeca_de(linhas, cores):
@@ -106,24 +106,39 @@ def boneco(folha, frente, costas, base=None):
 base = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "base_caio.png")).convert("RGBA")
 hero = boneco(Image.open(os.path.join(OW, "hero.png")).convert("RGBA"), base, cabeca_de(COSTAS_CAIO, COR), base)
 heroina = boneco(Image.open(os.path.join(OW, "heroina.png")).convert("RGBA"), cabeca_de(FRENTE_M, COR_M), cabeca_de(COSTAS_M, COR_M))
-# O CAIO e a LARA têm cabeça própria (o cabelo dele, a tiara de orelhas dela): a
-# cabeça olhando pra baixo é a FUSÃO do de lado com o de frente, e de costas é o
-# quadro de costas deles, um pixel pra esquerda
-def de_braglitch(nome):
+# O CAIO e a LARA, redesenhados pixel por pixel (31/dez/2026, "ajeite o resto"): a
+# fusão deixava uma mancha no meio da cara dele, quebrava o rosto dela, e de costas
+# era o quadro reto. Agora a cara vira pra esquerda (os olhos vão junto, o cabelo
+# fica à direita) e de costas aparece a pontinha da bochecha do lado que ele olha.
+COR_C = {"a": (16,16,24), "b": (128,98,90), "c": (78,58,58), "d": (40,32,36), "e": (232,172,124), "f": (240,132,120), "g": (112,60,44), "h": (200,136,96)}
+FRENTE_C = (11, [".....aa.aaa.....", "...aabcabcdaa...", "..abcddbcddbca..", ".abcdcbcddbcdda.", ".addbcddbcddcda.", ".acdddbcdddbcdda",
+                 ".aeeeeeeedcdcdda", ".aeeeeeeeeddbcda", ".aeeaeeeaeedcda.", ".aeeaeeeaeehdca.", ".afeeeeeeefhca..", "..aheeeeeegaa..."])
+COSTAS_C = (11, ["....aa.aaa......", "..aabcabcdaa....", ".abcddbcddbcaa..", ".acdcbcddbcddca.", "abdbcddbcddcdda.", "acdddbcdddbcddca",
+                 "adcbcdddbcddcdda", "aecdddbcddbcddda", "aeedbcdddbcddda.", ".aehdddcdddcdda.", ".aagcdddddddca..", "..aaheeeehaa...."])
+COR_L = {"a": (16,16,24), "b": (236,140,180), "c": (184,84,136), "d": (250,236,176), "e": (40,32,36), "f": (78,58,58), "g": (232,172,124),
+         "h": (240,132,120), "i": (200,136,96), "j": (112,60,44), "o": (128,98,90)}
+FRENTE_L = (9, ["....aa..........", "...abba.........", "...abca....aaa..", "...abca..aabbca.", "..aaddaaaddaaa..", ".abbbbbbbbbbbba.", ".abbbbbbbbbbcba.",
+                ".adddddddddddca.", ".aeefeeefeeeeea.", ".agggggggggeeea.", ".aggagggaggeefa.", ".aggagggaggeeea.", ".ahggggggghefea.", ".aiggggggieeefa.", "..ajggggjaeeeea."])
+COSTAS_L = (9, [".........aa.....", "........abba....", "...aaa..acba....", "..acbbaaacba....", "..aaaddaaddaaa..", ".abbbbbbbbbbbba.", ".abcbbbbbbbbbba.",
+                ".acddddddddddda.", ".agoeeeoeeeoeea.", ".aggefeeefeeeea.", ".aggefeeefeeefa.", ".ageeeeeeeeeeea.", ".aeefeeefeeefea.", ".aeefeeefeeefea.", "..aeeeeeeeeeeea."])
+def de_braglitch(nome, cores, frente, costas):
     folha = Image.open(os.path.join(OW, f"{nome}.png")).convert("RGBA")
     out = Image.new("RGBA", (48, 64), (0, 0, 0, 0))
-    for k, col in ((0, 0), (1, 1), (2, 3)):
-        # (a LARA tem a franja de lado: a emenda fica antes dela, senão corta a cara)
-        out.paste(fundir(quadro(folha, col, LADO), quadro(folha, col, FRENTE), 23 + (1 if k else 0), 3 if "heroina" in nome else EMENDA), (k * 16, 0))
-        q = Image.new("RGBA", (16, 32), (0, 0, 0, 0))
-        tras = quadro(folha, col, COSTAS)
-        for y in range(32):
-            for x in range(1, 16):
-                q.putpixel((x - 1, y), tras.getpixel((x, y)))
-        out.paste(q, (k * 16, 32))
+    for r, (topo, linhas), linha in ((0, frente, FRENTE), (1, costas, COSTAS)):
+        assert all(len(l) == 16 for l in linhas), [l for l in linhas if len(l) != 16]
+        for k, col in ((0, 0), (1, 1), (2, 3)):
+            desce, corpo = (1 if k else 0), quadro(folha, col, linha)
+            q = Image.new("RGBA", (16, 32), (0, 0, 0, 0))
+            for y in range(topo + len(linhas) + desce, 32):
+                for x in range(1, 16):
+                    q.putpixel((x - 1, y), corpo.getpixel((x, y)))
+            for y, l in enumerate(linhas):
+                for x, ch in enumerate(l):
+                    if ch != ".": q.putpixel((x, topo + y + desce), cores[ch] + (255,))
+            out.paste(q, (k * 16, r * 32))
     return out
 
-saidas = {"hero": hero, "heroina": heroina, "hero_brag": de_braglitch("hero_brag"), "heroina_brag": de_braglitch("heroina_brag")}
+saidas = {"hero": hero, "heroina": heroina, "hero_brag": de_braglitch("hero_brag", COR_C, FRENTE_C, COSTAS_C), "heroina_brag": de_braglitch("heroina_brag", COR_L, FRENTE_L, COSTAS_L)}
 for nome, im in saidas.items():
     im.save(os.path.join(OW, "diagonal", f"{nome}.png"))
 if len(sys.argv) > 1:

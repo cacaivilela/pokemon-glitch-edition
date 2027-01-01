@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><!-- confere o CENTRO DA TERRA; dev/captures/centrocheck.log -->
+<iframe id="f" style="width:960px;height:640px"></iframe><script type="module">
+const f = document.getElementById("f"), L = [], esp = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (n, v, x = "") => L.push((v ? "OK   " : "ERRO ") + n + " " + x);
+f.src = "/index.html?perfil=tc" + Math.random().toString(36).slice(2, 10) + "&map=centro_da_terra&starter=pikachu:30"; let c;
+const ate = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await esp(30); } return false; };
+await ate(() => (c = f.contentWindow.game?.scenes?.top)?.map, 20000); const p = () => c.st.player;
+const foto = (n) => fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "centro_" + n, dataUrl: f.contentDocument.querySelector("canvas").toDataURL(), log: "" }) });
+try {
+  c.st.flags.crateraCerulean = !location.search; Object.assign(p(), { x: 5, y: 7 }); c.sub = null; c.snapCamera(); ok("fósseis aparecem", await ate(() => c.selvagens.length > 0, 14000), c.selvagens.map((s) => s.mon?.species).join()); await esp(700); await foto(0);
+  for (const m of (new URLSearchParams(location.search).get("m") || "").split(",").filter(Boolean)) { const { DB } = await f.contentWindow.eval(`import(performance.getEntriesByType("resource").find((r) => /src\\/data\\/index\\.js/.test(r.name)).name)`); const g = DB.KANTO[m], i = g.tags.indexOf("2"); Object.assign(p(), { map: m, x: DB.MAPS[m].spawn.x, y: DB.MAPS[m].spawn.y }); c.sub = null; c.afterTravel(); c.dlg.active = false; ok("selvagem em " + m, await ate(() => c.selvagens.length > 0, 25000), c.selvagens.map((s) => s.mon?.species).join()); }
+  if (location.search) throw 0;
+  c.selvagens = []; (c.st.comandos ||= {}).semselvagem = true; c.dlg.active = false; Object.assign(p(), { x: 7, y: 11, dir: "left" }); c.sub = null; c.justWarped = false; c.tryStep("left");
+  ok("jato sobe pro esgoto", await ate(() => p().map === "esgoto_cerulean" && !c.fadeDir, 6000), `${p().x},${p().y} fala=${c.dlg.active}`); await esp(500);
+  ok("cratera continua, só poça", c.enchente?.teto === 1 && c.enchente.queda == null); ok("dá pra andar", !c.blocked(p().x + 1, p().y)); await foto(1);
+} catch (x) { if (x) L.push("ERRO " + x.stack); }
+await fetch("/__capture", { method: "POST", body: JSON.stringify({ name: "centrocheck" + (location.search ? "_" + location.search.length : ""), dataUrl: "", log: L.join("\n") }) });
+</script>

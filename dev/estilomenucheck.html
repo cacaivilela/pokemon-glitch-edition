@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- O MENU OPÇÕES → MÚSICAS dentro do jogo: troca de estilo em PALLET e em SÃO LUCARIO,
+     confere a gravação que toca e tira o retrato (dev/captures/estilomenu.png) -->
+<meta charset="utf-8"><iframe id="f" style="width:480px;height:320px" src="/?perfil=testemusica&offline=1&map=pallet&x=10&y=10"></iframe>
+<script type="module">
+const f = document.getElementById("f"), espera = (ms) => new Promise((r) => setTimeout(r, ms)), L = [];
+const manda = (dataUrl) => fetch("/__capture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "estilomenu", dataUrl, log: L.join("\n") }) });
+try {
+  const w = f.contentWindow; const pedidos = [];
+  for (let i = 0; i < 120 && !w.game?.scenes?.top; i++) await espera(250);
+  const fe = w.fetch.bind(w); w.fetch = (u, o) => { if (/assets\/music\//.test(u) && o?.method !== "HEAD") pedidos.push(String(u).split("?")[0].split("music/")[1]); return fe(u, o); };
+  const tecla = async (k, c) => { for (const t of ["keydown", "keyup"]) { w.dispatchEvent(new w.KeyboardEvent(t, { key: k, code: c || k, bubbles: true })); await espera(90); } };
+  for (let i = 0; i < 25 && !w.game.scenes.top.itensMenu; i++) { await tecla("Enter"); await espera(300); }
+  const o = w.game.scenes.top; L.push("cena " + o.constructor.name + " mapa " + w.game.state.player.map + " música " + o.map?.music);
+  const { Audio2 } = await w.eval('import("/src/core/audio.js" + (performance.getEntriesByType("resource").find(r=>/core\\/audio\\.js/.test(r.name))?.name.split("audio.js")[1]||""))');
+  await espera(1500);
+  o.menu = { type: "opts", index: 15 };
+  for (let k = 0; k < 4; k++) { await tecla("ArrowRight"); await espera(1500); L.push("opção " + w.localStorage.getItem("pge.opcoes") + " | pedidos " + pedidos.splice(0).join(",") + " | tocando " + Audio2.estaTocando(o.map.music)); if (k === 0) await manda((w.document.querySelector("#screen") || w.document.querySelector("canvas")).toDataURL()); }
+} catch (e) { L.push("ERRO " + e.stack); }
+await manda((f.contentDocument.querySelector("#screen") || f.contentDocument.querySelector("canvas")).toDataURL());
+document.title = "PRONTO"; L.push("FIM"); await manda((f.contentDocument.querySelector("#screen") || f.contentDocument.querySelector("canvas")).toDataURL());
+</script>
